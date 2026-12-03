@@ -127,6 +127,20 @@ tests(void)
 	check_sig("ed25519_sk.pub", "ed25519_sk.sig", msg, namespace);
 	TEST_DONE();
 
+#ifdef USE_MLDSA
+	TEST_START("check MLDSA44-SK signature");
+	check_sig("mldsa44_sk.pub", "mldsa44_sk.sig", msg, namespace);
+	TEST_DONE();
+
+	TEST_START("check MLDSA65-SK signature");
+	check_sig("mldsa65_sk.pub", "mldsa65_sk.sig", msg, namespace);
+	TEST_DONE();
+
+	TEST_START("check MLDSA87-SK signature");
+	check_sig("mldsa87_sk.pub", "mldsa87_sk.sig", msg, namespace);
+	TEST_DONE();
+#endif /* USE_MLDSA */
+
 #if defined(WITH_OPENSSL)
 	TEST_START("check ECDSA-SK webauthn signature");
 	check_sig("ecdsa_sk_webauthn.pub", "ecdsa_sk_webauthn.sig",

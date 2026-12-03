@@ -293,6 +293,60 @@ sshsk_ed25519_assemble(struct sk_enroll_response *resp, struct sshkey **keyp)
 	return r;
 }
 
+#ifdef USE_MLDSA
+static int
+sshsk_mldsa_assemble(int alg, struct sk_enroll_response *resp,
+    struct sshkey **keyp)
+{
+	struct sshkey *key = NULL;
+	size_t pklen;
+	int r, type;
+
+	*keyp = NULL;
+	switch (alg) {
+	case SSH_SK_MLDSA44:
+		type = KEY_MLDSA44_SK;
+		pklen = MLDSA44_PUBLICKEYBYTES;
+		break;
+	case SSH_SK_MLDSA65:
+		type = KEY_MLDSA65_SK;
+		pklen = MLDSA65_PUBLICKEYBYTES;
+		break;
+	case SSH_SK_MLDSA87:
+		type = KEY_MLDSA87_SK;
+		pklen = MLDSA87_PUBLICKEYBYTES;
+		break;
+	default:
+		error_f("unsupported algorithm %d", alg);
+		return SSH_ERR_INVALID_ARGUMENT;
+	}
+	if (resp->public_key_len != pklen) {
+		error_f("invalid size: %zu (expected %zu)",
+		    resp->public_key_len, pklen);
+		r = SSH_ERR_INVALID_FORMAT;
+		goto out;
+	}
+	if ((key = sshkey_new(type)) == NULL) {
+		error_f("sshkey_new failed");
+		r = SSH_ERR_ALLOC_FAIL;
+		goto out;
+	}
+	if ((key->mldsa_pk = malloc(pklen)) == NULL) {
+		error_f("malloc failed");
+		r = SSH_ERR_ALLOC_FAIL;
+		goto out;
+	}
+	memcpy(key->mldsa_pk, resp->public_key, pklen);
+	/* success */
+	*keyp = key;
+	key = NULL; /* transferred */
+	r = 0;
+ out:
+	sshkey_free(key);
+	return r;
+}
+#endif /* USE_MLDSA */
+
 static int
 sshsk_key_from_response(int alg, const char *application, uint8_t flags,
     struct sk_enroll_response *resp, struct sshkey **keyp)
@@ -319,6 +373,14 @@ sshsk_key_from_response(int alg, const char *application, uint8_t flags,
 		if ((r = sshsk_ed25519_assemble(resp, &key)) != 0)
 			goto out;
 		break;
+#ifdef USE_MLDSA
+	case SSH_SK_MLDSA44:
+	case SSH_SK_MLDSA65:
+	case SSH_SK_MLDSA87:
+		if ((r = sshsk_mldsa_assemble(alg, resp, &key)) != 0)
+			goto out;
+		break;
+#endif /* USE_MLDSA */
 	default:
 		error_f("unsupported algorithm %d", alg);
 		r = SSH_ERR_INVALID_ARGUMENT;
@@ -501,6 +563,17 @@ sshsk_enroll(int type, const char *provider_path, const char *device,
 	case KEY_ED25519_SK:
 		alg = SSH_SK_ED25519;
 		break;
+#ifdef USE_MLDSA
+	case KEY_MLDSA44_SK:
+		alg = SSH_SK_MLDSA44;
+		break;
+	case KEY_MLDSA65_SK:
+		alg = SSH_SK_MLDSA65;
+		break;
+	case KEY_MLDSA87_SK:
+		alg = SSH_SK_MLDSA87;
+		break;
+#endif /* USE_MLDSA */
 	default:
 		error_f("unsupported key type");
 		r = SSH_ERR_INVALID_ARGUMENT;
@@ -611,12 +684,13 @@ sshsk_ecdsa_sig(struct sk_sign_response *resp, struct sshbuf *sig)
 #endif /* WITH_OPENSSL */
 
 static int
-sshsk_ed25519_sig(struct sk_sign_response *resp, struct sshbuf *sig)
+sshsk_raw_sig(struct sk_sign_response *resp, size_t expected_len,
+    struct sshbuf *sig)
 {
 	int r = SSH_ERR_INTERNAL_ERROR;
 
 	/* Check response validity */
-	if (resp->sig_r == NULL) {
+	if (resp->sig_r == NULL || resp->sig_r_len != expected_len) {
 		error_f("sk_sign response invalid");
 		r = SSH_ERR_INVALID_FORMAT;
 		goto out;
@@ -667,6 +741,17 @@ sshsk_sign(const char *provider_path, struct sshkey *key,
 	case KEY_ED25519_SK:
 		alg = SSH_SK_ED25519;
 		break;
+#ifdef USE_MLDSA
+	case KEY_MLDSA44_SK:
+		alg = SSH_SK_MLDSA44;
+		break;
+	case KEY_MLDSA65_SK:
+		alg = SSH_SK_MLDSA65;
+		break;
+	case KEY_MLDSA87_SK:
+		alg = SSH_SK_MLDSA87;
+		break;
+#endif /* USE_MLDSA */
 	default:
 		return SSH_ERR_INVALID_ARGUMENT;
 	}
@@ -710,9 +795,24 @@ sshsk_sign(const char *provider_path, struct sshkey *key,
 		break;
 #endif /* WITH_OPENSSL */
 	case KEY_ED25519_SK:
-		if ((r = sshsk_ed25519_sig(resp, sig)) != 0)
+		if ((r = sshsk_raw_sig(resp,
+		    crypto_sign_ed25519_BYTES, sig)) != 0)
 			goto out;
 		break;
+#ifdef USE_MLDSA
+	case KEY_MLDSA44_SK:
+		if ((r = sshsk_raw_sig(resp, MLDSA44_SIGBYTES, sig)) != 0)
+			goto out;
+		break;
+	case KEY_MLDSA65_SK:
+		if ((r = sshsk_raw_sig(resp, MLDSA65_SIGBYTES, sig)) != 0)
+			goto out;
+		break;
+	case KEY_MLDSA87_SK:
+		if ((r = sshsk_raw_sig(resp, MLDSA87_SIGBYTES, sig)) != 0)
+			goto out;
+		break;
+#endif /* USE_MLDSA */
 	}
 #ifdef DEBUG_SK
 	fprintf(stderr, "%s: sig_flags = 0x%02x, sig_counter = %u\n",
@@ -829,6 +929,11 @@ sshsk_load_resident(const char *provider_path, const char *device,
 		switch (rks[i]->alg) {
 		case SSH_SK_ECDSA:
 		case SSH_SK_ED25519:
+#ifdef USE_MLDSA
+		case SSH_SK_MLDSA44:
+		case SSH_SK_MLDSA65:
+		case SSH_SK_MLDSA87:
+#endif
 			break;
 		default:
 			continue;

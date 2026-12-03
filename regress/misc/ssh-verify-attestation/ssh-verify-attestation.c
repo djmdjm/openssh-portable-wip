@@ -303,6 +303,46 @@ cred_matches_key_ed25519(const fido_cred_t *cred, const struct sshkey *k)
 	return r;
 }
 
+#ifdef USE_MLDSA
+static int
+cred_matches_key_mldsa(const fido_cred_t *cred, const struct sshkey *k)
+{
+	size_t pklen, cred_len;
+	const u_char *cred_pk;
+
+	switch (sshkey_type_plain(k->type)) {
+	case KEY_MLDSA44_SK:
+		pklen = MLDSA44_PUBLICKEYBYTES;
+		break;
+	case KEY_MLDSA65_SK:
+		pklen = MLDSA65_PUBLICKEYBYTES;
+		break;
+	case KEY_MLDSA87_SK:
+		pklen = MLDSA87_PUBLICKEYBYTES;
+		break;
+	default:
+		error_f("unsupported key type %s", sshkey_type(k));
+		return -1;
+	}
+	if (k->mldsa_pk == NULL) {
+		error_f("missing public key");
+		return -1;
+	}
+	cred_pk = fido_cred_pubkey_ptr(cred);
+	cred_len = fido_cred_pubkey_len(cred);
+	if (cred_pk == NULL || cred_len != pklen) {
+		error_f("bad credential public key length %zu (expected %zu)",
+		    cred_len, pklen);
+		return -1;
+	}
+	if (timingsafe_bcmp(k->mldsa_pk, cred_pk, pklen) != 0) {
+		error_f("public key does not match credential");
+		return -1;
+	}
+	return 0;
+}
+#endif /* USE_MLDSA */
+
 static int
 cred_matches_key(const fido_cred_t *cred, const struct sshkey *k)
 {
@@ -318,6 +358,12 @@ cred_matches_key(const fido_cred_t *cred, const struct sshkey *k)
 		break;
 	case KEY_ED25519_SK:
 		return cred_matches_key_ed25519(cred, k);
+#ifdef USE_MLDSA
+	case KEY_MLDSA44_SK:
+	case KEY_MLDSA65_SK:
+	case KEY_MLDSA87_SK:
+		return cred_matches_key_mldsa(cred, k);
+#endif
 	default:
 		error_f("key type %s not supported", sshkey_type(k));
 		return -1;
@@ -399,6 +445,21 @@ main(int argc, char **argv)
 	case KEY_ED25519_SK:
 		credtype = COSE_EDDSA;
 		break;
+#if defined(USE_MLDSA) && defined(COSE_MLDSA44)
+	case KEY_MLDSA44_SK:
+		credtype = COSE_MLDSA44;
+		break;
+#endif
+#if defined(USE_MLDSA) && defined(COSE_MLDSA65)
+	case KEY_MLDSA65_SK:
+		credtype = COSE_MLDSA65;
+		break;
+#endif
+#if defined(USE_MLDSA) && defined(COSE_MLDSA87)
+	case KEY_MLDSA87_SK:
+		credtype = COSE_MLDSA87;
+		break;
+#endif
 	default:
 		fatal("unsupported key type %s", sshkey_type(k));
 	}

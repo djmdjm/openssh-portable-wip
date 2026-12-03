@@ -44,6 +44,19 @@ sshkey_file_tests(void)
 	BIGNUM *a, *b, *c;
 #endif
 	char *cp;
+#if defined(ENABLE_SK) && defined(USE_MLDSA)
+	static const struct {
+		const char *stem;
+		int type;
+		int cert_type;
+	} mldsa_sk_tests[] = {
+		{ "mldsa44_sk1", KEY_MLDSA44_SK, KEY_MLDSA44_SK_CERT },
+		{ "mldsa65_sk1", KEY_MLDSA65_SK, KEY_MLDSA65_SK_CERT },
+		{ "mldsa87_sk1", KEY_MLDSA87_SK, KEY_MLDSA87_SK_CERT },
+	};
+	size_t i;
+	char name[64];
+#endif
 
 	TEST_START("load passphrase");
 	pw = load_text_file("pw");
@@ -523,6 +536,74 @@ sshkey_file_tests(void)
 	TEST_DONE();
 
 	sshkey_free(k1);
+#if defined(ENABLE_SK) && defined(USE_MLDSA)
+	for (i = 0; i < sizeof(mldsa_sk_tests) /
+	    sizeof(mldsa_sk_tests[0]); i++) {
+		const char *stem = mldsa_sk_tests[i].stem;
+
+		TEST_START("parse MLDSA-SK from private");
+		buf = load_file(stem);
+		ASSERT_INT_EQ(sshkey_parse_private_fileblob(buf, "",
+		    &k1, NULL), 0);
+		sshbuf_free(buf);
+		ASSERT_PTR_NE(k1, NULL);
+		ASSERT_INT_EQ(k1->type, mldsa_sk_tests[i].type);
+		TEST_DONE();
+
+		TEST_START("parse MLDSA-SK from private w/ passphrase");
+		snprintf(name, sizeof(name), "%s_pw", stem);
+		buf = load_file(name);
+		ASSERT_INT_EQ(sshkey_parse_private_fileblob(buf,
+		    (const char *)sshbuf_ptr(pw), &k2, NULL), 0);
+		sshbuf_free(buf);
+		ASSERT_PTR_NE(k2, NULL);
+		ASSERT_INT_EQ(sshkey_equal(k1, k2), 1);
+		sshkey_free(k2);
+		TEST_DONE();
+
+		TEST_START("load MLDSA-SK from public");
+		snprintf(name, sizeof(name), "%s.pub", stem);
+		ASSERT_INT_EQ(sshkey_load_public(test_data_file(name),
+		    &k2, NULL), 0);
+		ASSERT_PTR_NE(k2, NULL);
+		ASSERT_INT_EQ(sshkey_equal(k1, k2), 1);
+		sshkey_free(k2);
+		TEST_DONE();
+
+		TEST_START("load MLDSA-SK cert");
+		ASSERT_INT_EQ(sshkey_load_cert(test_data_file(stem),
+		    &k2), 0);
+		ASSERT_PTR_NE(k2, NULL);
+		ASSERT_INT_EQ(k2->type, mldsa_sk_tests[i].cert_type);
+		ASSERT_INT_EQ(sshkey_equal(k1, k2), 0);
+		ASSERT_INT_EQ(sshkey_equal_public(k1, k2), 1);
+		TEST_DONE();
+
+		TEST_START("MLDSA-SK key hex fingerprint");
+		snprintf(name, sizeof(name), "%s.fp", stem);
+		buf = load_text_file(name);
+		cp = sshkey_fingerprint(k1, SSH_DIGEST_SHA256, SSH_FP_BASE64);
+		ASSERT_PTR_NE(cp, NULL);
+		ASSERT_STRING_EQ(cp, (const char *)sshbuf_ptr(buf));
+		sshbuf_free(buf);
+		free(cp);
+		TEST_DONE();
+
+		TEST_START("MLDSA-SK cert hex fingerprint");
+		snprintf(name, sizeof(name), "%s-cert.fp", stem);
+		buf = load_text_file(name);
+		cp = sshkey_fingerprint(k2, SSH_DIGEST_SHA256, SSH_FP_BASE64);
+		ASSERT_PTR_NE(cp, NULL);
+		ASSERT_STRING_EQ(cp, (const char *)sshbuf_ptr(buf));
+		sshbuf_free(buf);
+		free(cp);
+		sshkey_free(k2);
+		TEST_DONE();
+
+		sshkey_free(k1);
+		k1 = k2 = NULL;
+	}
+#endif /* ENABLE_SK && USE_MLDSA */
 #endif /* ENABLE_SK */
 
 	sshbuf_free(pw);

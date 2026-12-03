@@ -51,7 +51,7 @@
 .Op Fl m Ar format
 .Op Fl N Ar new_passphrase
 .Op Fl O Ar option
-.Op Fl t Cm ecdsa | ecdsa-sk | ed25519 | ed25519-sk | mldsa44-ed25519 | rsa
+.Op Fl t Cm ecdsa | ecdsa-sk | ed25519 | ed25519-sk | mldsa44-ed25519 | mldsa44-sk | mldsa65-sk | mldsa87-sk | rsa
 .Op Fl w Ar provider
 .Op Fl Z Ar cipher
 .Nm ssh-keygen
@@ -209,7 +209,10 @@ key in
 .Pa ~/.ssh/id_ecdsa_sk ,
 .Pa ~/.ssh/id_ed25519 ,
 .Pa ~/.ssh/id_ed25519_sk ,
-.Pa ~/.ssh/id_mldsa44_ed25519
+.Pa ~/.ssh/id_mldsa44_ed25519 ,
+.Pa ~/.ssh/id_mldsa44_sk ,
+.Pa ~/.ssh/id_mldsa65_sk ,
+.Pa ~/.ssh/id_mldsa87_sk
 or
 .Pa ~/.ssh/id_rsa .
 Additionally, the system administrator may use this to generate host keys,
@@ -608,14 +611,17 @@ by key ID or serial number.
 See the
 .Sx KEY REVOCATION LISTS
 section for details.
-.It Fl t Cm ecdsa | ecdsa-sk | ed25519 | ed25519-sk | mldsa44-ed25519 | rsa
+.It Fl t Cm ecdsa | ecdsa-sk | ed25519 | ed25519-sk | mldsa44-ed25519 | mldsa44-sk | mldsa65-sk | mldsa87-sk | rsa
 Specifies the type of key to create.
 The possible values are
 .Dq ecdsa ,
 .Dq ecdsa-sk ,
 .Dq ed25519 (the default),
 .Dq ed25519-sk ,
-.Dq mldsa44-ed25519
+.Dq mldsa44-ed25519 ,
+.Dq mldsa44-sk ,
+.Dq mldsa65-sk ,
+.Dq mldsa87-sk
 or
 .Dq rsa .
 .Pp
@@ -1072,9 +1078,12 @@ Allows X11 forwarding.
 Do not require signatures made using this key include demonstration
 of user presence (e.g. by having the user touch the authenticator).
 This option only makes sense for the FIDO authenticator algorithms
-.Cm ecdsa-sk
+.Cm ecdsa-sk ,
+.Cm ed25519-sk ,
+.Cm mldsa44-sk ,
+.Cm mldsa65-sk ,
 and
-.Cm ed25519-sk .
+.Cm mldsa87-sk .
 .Pp
 .It Ic source-address Ns = Ns Ar address_list
 Restrict the source addresses from which the certificate is considered valid.
@@ -1087,9 +1096,12 @@ format.
 Require signatures made using this key indicate that the user was first
 verified, e.g. by PIN or on-token biometrics.
 This option only makes sense for the FIDO authenticator algorithms
-.Cm ecdsa-sk
+.Cm ecdsa-sk ,
+.Cm ed25519-sk ,
+.Cm mldsa44-sk ,
+.Cm mldsa65-sk ,
 and
-.Cm ed25519-sk .
+.Cm mldsa87-sk .
 .El
 .Pp
 At present, no standard options are valid for host keys.
@@ -1124,9 +1136,12 @@ authenticator hardware.
 These are combined by the hardware at authentication time to derive
 the real key that is used to sign authentication challenges.
 Supported key types are
-.Cm ecdsa-sk
+.Cm ecdsa-sk ,
+.Cm ed25519-sk ,
+.Cm mldsa44-sk ,
+.Cm mldsa65-sk ,
 and
-.Cm ed25519-sk .
+.Cm mldsa87-sk .
 .Pp
 The options that are valid for FIDO keys are:
 .Bl -tag -width Ds
@@ -1342,9 +1357,13 @@ the built-in USB HID support.
 .It Pa ~/.ssh/id_ed25519
 .It Pa ~/.ssh/id_ed25519_sk
 .It Pa ~/.ssh/id_mldsa44_ed25519
+.It Pa ~/.ssh/id_mldsa44_sk
+.It Pa ~/.ssh/id_mldsa65_sk
+.It Pa ~/.ssh/id_mldsa87_sk
 .It Pa ~/.ssh/id_rsa
 Contains the ECDSA, authenticator-hosted ECDSA, Ed25519,
-authenticator-hosted Ed25519 or RSA authentication identity of the user.
+authenticator-hosted Ed25519, MLDSA44-ED25519,
+authenticator-hosted ML-DSA or RSA authentication identity of the user.
 This file should not be readable by anyone but the user.
 It is possible to
 specify a passphrase when generating the key; that passphrase will be
@@ -1360,9 +1379,13 @@ will read this file when a login attempt is made.
 .It Pa ~/.ssh/id_ed25519.pub
 .It Pa ~/.ssh/id_ed25519_sk.pub
 .It Pa ~/.ssh/id_mldsa44_ed25519.pub
+.It Pa ~/.ssh/id_mldsa44_sk.pub
+.It Pa ~/.ssh/id_mldsa65_sk.pub
+.It Pa ~/.ssh/id_mldsa87_sk.pub
 .It Pa ~/.ssh/id_rsa.pub
 Contains the ECDSA, authenticator-hosted ECDSA, Ed25519,
-authenticator-hosted Ed25519 or RSA public key for authentication.
+authenticator-hosted Ed25519, MLDSA44-ED25519,
+authenticator-hosted ML-DSA or RSA public key for authentication.
 The contents of this file should be added to
 .Pa ~/.ssh/authorized_keys
 on all machines

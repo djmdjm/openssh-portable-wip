@@ -139,7 +139,6 @@ int crypto_sign_mldsa44_seeded(uint8_t sig[MLDSA44_SIGBYTES],
 #define MLDSA65_SIGBYTES 3309
 #define MLDSA65_SEEDBYTES 32
 
-#if 0
 int crypto_sign_mldsa65_keypair(uint8_t pk[MLDSA65_PUBLICKEYBYTES],
     uint8_t sk[MLDSA65_SECRETKEYBYTES]);
 int crypto_sign_mldsa65(uint8_t sig[MLDSA65_SIGBYTES],
@@ -157,7 +156,6 @@ int crypto_sign_mldsa65_seeded(uint8_t sig[MLDSA65_SIGBYTES],
     const uint8_t *ctx, size_t ctxlen,
     const uint8_t sk[MLDSA65_SECRETKEYBYTES],
     const uint8_t seed[MLDSA65_SEEDBYTES]);
-#endif
 
 /* ML-DSA-87 */
 #define MLDSA87_PUBLICKEYBYTES 2592

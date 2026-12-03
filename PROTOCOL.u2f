@@ -55,11 +55,17 @@ OpenSSH integrates U2F as new key and corresponding certificate types:
 	sk-ecdsa-sha2-nistp256-cert-v01@openssh.com
 	sk-ssh-ed25519@openssh.com
 	sk-ssh-ed25519-cert-v01@openssh.com
+	sk-mldsa44@openssh.com
+	sk-mldsa44-cert-v01@openssh.com
+	sk-mldsa65@openssh.com
+	sk-mldsa65-cert-v01@openssh.com
+	sk-mldsa87@openssh.com
+	sk-mldsa87-cert-v01@openssh.com
 
-While each uses ecdsa-sha256-nistp256 as the underlying signature primitive,
-keys require extra information in the public and private keys, and in
-the signature object itself. As such they cannot be made compatible with
-the existing ecdsa-sha2-nistp* key types.
+While each uses an underlying signature primitive (ECDSA, ed25519,
+or ML-DSA), keys require extra information in the public and private
+keys, and in the signature object itself. As such they cannot be made
+compatible with the existing ecdsa-sha2-nistp* or ssh-ed25519 key types.
 
 The format of a sk-ecdsa-sha2-nistp256@openssh.com public key is:
 
@@ -93,6 +99,25 @@ With a private half consisting of:
 	string		key_handle
 	string		reserved
 
+The format of sk-mldsa44@openssh.com, sk-mldsa65@openssh.com, and
+sk-mldsa87@openssh.com public keys (with 1312, 1952, and 2592 byte raw public
+keys respectively) is:
+
+	string		"sk-mldsa44@openssh.com" / "sk-mldsa65@openssh.com" /
+			"sk-mldsa87@openssh.com"
+	string		public key
+	string		application (user-specified, but typically "ssh:")
+
+With a private half consisting of:
+
+	string		"sk-mldsa44@openssh.com" / "sk-mldsa65@openssh.com" /
+			"sk-mldsa87@openssh.com"
+	string		public key
+	string		application (user-specified, but typically "ssh:")
+	uint8		flags
+	string		key_handle
+	string		reserved
+
 The certificate form for SSH U2F keys appends the usual certificate
 information to the public key:
 
@@ -113,9 +138,12 @@ information to the public key:
 	string		signature key
 	string		signature
 
-and for security key ed25519 certificates:
+and for security key ed25519 and ML-DSA certificates:
 
-	string		"sk-ssh-ed25519-cert-v01@openssh.com"
+	string		"sk-ssh-ed25519-cert-v01@openssh.com" /
+			"sk-mldsa44-cert-v01@openssh.com" /
+			"sk-mldsa65-cert-v01@openssh.com" /
+			"sk-mldsa87-cert-v01@openssh.com"
 	string		nonce
 	string		public key
 	string		application
@@ -131,7 +159,7 @@ and for security key ed25519 certificates:
 	string		signature key
 	string		signature
 
-Both security key certificates use the following encoding for private keys:
+Security key certificates use the following encoding for private keys:
 
 	string		type (e.g. "sk-ssh-ed25519-cert-v01@openssh.com")
 	string		pubkey (the above key/cert structure)
@@ -218,6 +246,22 @@ For Ed25519 keys the signature is encoded as:
 	string		signature
 	byte		flags
 	uint32		counter
+
+For ML-DSA keys the signature is encoded as:
+
+	string		"sk-mldsa44@openssh.com" / "sk-mldsa65@openssh.com" /
+			"sk-mldsa87@openssh.com"
+	string		signature
+	byte		flags
+	uint32		counter
+
+where the raw ML-DSA signature (2420, 3309, or 4627 bytes respectively) is
+computed using pure ML-DSA with an empty context over:
+
+	byte[32]	SHA256(application)
+	byte		flags
+	uint32		counter
+	byte[32]	SHA256(message)
 
 webauthn signatures
 -------------------

@@ -418,7 +418,10 @@ ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,
 sk-ssh-ed25519@openssh.com,
 sk-ecdsa-sha2-nistp256@openssh.com,
 rsa-sha2-512,rsa-sha2-256,
-ssh-mldsa44-ed25519
+ssh-mldsa44-ed25519,
+sk-mldsa44@openssh.com,
+sk-mldsa65@openssh.com,
+sk-mldsa87@openssh.com
 .Ed
 .Pp
 If the specified list begins with a
@@ -831,13 +834,19 @@ webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
 rsa-sha2-512-cert-v01@openssh.com,
 rsa-sha2-256-cert-v01@openssh.com,
 ssh-mldsa44-ed25519-cert,
+sk-mldsa44-cert-v01@openssh.com,
+sk-mldsa65-cert-v01@openssh.com,
+sk-mldsa87-cert-v01@openssh.com,
 ssh-ed25519,
 ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,
 sk-ssh-ed25519@openssh.com,
 sk-ecdsa-sha2-nistp256@openssh.com,
 webauthn-sk-ecdsa-sha2-nistp256@openssh.com,
 rsa-sha2-512,rsa-sha2-256,
-ssh-mldsa44-ed25519
+ssh-mldsa44-ed25519,
+sk-mldsa44@openssh.com,
+sk-mldsa65@openssh.com,
+sk-mldsa87@openssh.com
 .Ed
 .Pp
 The list of available signature algorithms may also be obtained using
@@ -920,13 +929,19 @@ webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
 rsa-sha2-512-cert-v01@openssh.com,
 rsa-sha2-256-cert-v01@openssh.com,
 ssh-mldsa44-ed25519-cert,
+sk-mldsa44-cert-v01@openssh.com,
+sk-mldsa65-cert-v01@openssh.com,
+sk-mldsa87-cert-v01@openssh.com,
 ssh-ed25519,
 ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,
 sk-ssh-ed25519@openssh.com,
 sk-ecdsa-sha2-nistp256@openssh.com,
 webauthn-sk-ecdsa-sha2-nistp256@openssh.com,
 rsa-sha2-512,rsa-sha2-256,
-ssh-mldsa44-ed25519
+ssh-mldsa44-ed25519,
+sk-mldsa44@openssh.com,
+sk-mldsa65@openssh.com,
+sk-mldsa87@openssh.com
 .Ed
 .Pp
 The list of available signature algorithms may also be obtained using
@@ -1792,13 +1807,19 @@ webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
 rsa-sha2-512-cert-v01@openssh.com,
 rsa-sha2-256-cert-v01@openssh.com,
 ssh-mldsa44-ed25519-cert,
+sk-mldsa44-cert-v01@openssh.com,
+sk-mldsa65-cert-v01@openssh.com,
+sk-mldsa87-cert-v01@openssh.com,
 ssh-ed25519,
 ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,
 sk-ssh-ed25519@openssh.com,
 sk-ecdsa-sha2-nistp256@openssh.com,
 webauthn-sk-ecdsa-sha2-nistp256@openssh.com,
 rsa-sha2-512,rsa-sha2-256,
-ssh-mldsa44-ed25519
+ssh-mldsa44-ed25519,
+sk-mldsa44@openssh.com,
+sk-mldsa65@openssh.com,
+sk-mldsa87@openssh.com
 .Ed
 .Pp
 The list of available signature algorithms may also be obtained using
@@ -1817,9 +1838,12 @@ The
 .Cm touch-required
 option causes public key authentication using a FIDO authenticator algorithm
 (i.e.\&
-.Cm ecdsa-sk
+.Cm ecdsa-sk ,
+.Cm ed25519-sk ,
+.Cm mldsa44-sk ,
+.Cm mldsa65-sk ,
 or
-.Cm ed25519-sk )
+.Cm mldsa87-sk )
 to always require the signature to attest that a physically present user
 explicitly confirmed the authentication (usually by touching the authenticator).
 By default,

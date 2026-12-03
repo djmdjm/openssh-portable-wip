@@ -18,8 +18,9 @@ fi
 
 rm -f signed-data namespace
 rm -f rsa ecdsa ed25519 ecdsa_sk ed25519_sk mldsa44-ed25519
+rm -f mldsa44_sk mldsa65_sk mldsa87_sk
 rm -f rsa.sig ecdsa.sig ed25519.sig ecdsa_sk.sig ed25519_sk.sig
-rm -f mldsa44-ed25519.sig
+rm -f mldsa44-ed25519.sig mldsa44_sk.sig mldsa65_sk.sig mldsa87_sk.sig
 
 printf "This is a test, this is only a test" > signed-data
 printf "$NAMESPACE" > namespace
@@ -33,6 +34,12 @@ ssh-keygen -w "$SK_DUMMY" -t ecdsa-sk -C "ECDSA-SK test key" \
     -N "" -f ecdsa_sk
 ssh-keygen -w "$SK_DUMMY" -t ed25519-sk -C "ED25519-SK test key" \
     -N "" -f ed25519_sk
+ssh-keygen -w "$SK_DUMMY" -t mldsa44-sk -C "MLDSA44-SK test key" \
+    -N "" -f mldsa44_sk
+ssh-keygen -w "$SK_DUMMY" -t mldsa65-sk -C "MLDSA65-SK test key" \
+    -N "" -f mldsa65_sk
+ssh-keygen -w "$SK_DUMMY" -t mldsa87-sk -C "MLDSA87-SK test key" \
+    -N "" -f mldsa87_sk
 
 ssh-keygen -Y sign -f rsa -n $NAMESPACE - < signed-data > rsa.sig
 ssh-keygen -Y sign -f ecdsa -n $NAMESPACE - < signed-data > ecdsa.sig
@@ -43,3 +50,9 @@ ssh-keygen -w "$SK_DUMMY" \
 	-Y sign -f ecdsa_sk -n $NAMESPACE - < signed-data > ecdsa_sk.sig
 ssh-keygen -w "$SK_DUMMY" \
 	-Y sign -f ed25519_sk -n $NAMESPACE - < signed-data > ed25519_sk.sig
+ssh-keygen -w "$SK_DUMMY" \
+	-Y sign -f mldsa44_sk -n $NAMESPACE - < signed-data > mldsa44_sk.sig
+ssh-keygen -w "$SK_DUMMY" \
+	-Y sign -f mldsa65_sk -n $NAMESPACE - < signed-data > mldsa65_sk.sig
+ssh-keygen -w "$SK_DUMMY" \
+	-Y sign -f mldsa87_sk -n $NAMESPACE - < signed-data > mldsa87_sk.sig

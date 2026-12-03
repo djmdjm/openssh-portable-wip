@@ -487,7 +487,10 @@ ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,
 sk-ssh-ed25519@openssh.com,
 sk-ecdsa-sha2-nistp256@openssh.com,
 rsa-sha2-512,rsa-sha2-256,
-ssh-mldsa44-ed25519
+ssh-mldsa44-ed25519,
+sk-mldsa44@openssh.com,
+sk-mldsa65@openssh.com,
+sk-mldsa87@openssh.com
 .Ed
 .Pp
 If the specified list begins with a
@@ -1072,13 +1075,19 @@ webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
 rsa-sha2-512-cert-v01@openssh.com,
 rsa-sha2-256-cert-v01@openssh.com,
 ssh-mldsa44-ed25519-cert,
+sk-mldsa44-cert-v01@openssh.com,
+sk-mldsa65-cert-v01@openssh.com,
+sk-mldsa87-cert-v01@openssh.com,
 ssh-ed25519,
 ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,
 sk-ssh-ed25519@openssh.com,
 sk-ecdsa-sha2-nistp256@openssh.com,
 webauthn-sk-ecdsa-sha2-nistp256@openssh.com,
 rsa-sha2-512,rsa-sha2-256,
-ssh-mldsa44-ed25519
+ssh-mldsa44-ed25519,
+sk-mldsa44@openssh.com,
+sk-mldsa65@openssh.com,
+sk-mldsa87@openssh.com
 .Ed
 .Pp
 The
@@ -1122,13 +1131,19 @@ webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
 rsa-sha2-512-cert-v01@openssh.com,
 rsa-sha2-256-cert-v01@openssh.com,
 ssh-mldsa44-ed25519-cert,
+sk-mldsa44-cert-v01@openssh.com,
+sk-mldsa65-cert-v01@openssh.com,
+sk-mldsa87-cert-v01@openssh.com,
 ssh-ed25519,
 ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,
 sk-ecdsa-sha2-nistp256@openssh.com,
 webauthn-sk-ecdsa-sha2-nistp256@openssh.com,
 sk-ssh-ed25519@openssh.com,
 rsa-sha2-512,rsa-sha2-256,
-ssh-mldsa44-ed25519
+ssh-mldsa44-ed25519,
+sk-mldsa44@openssh.com,
+sk-mldsa65@openssh.com,
+sk-mldsa87@openssh.com
 .Ed
 .Pp
 If hostkeys are known for the destination host then this default is modified
@@ -1209,7 +1224,8 @@ section and environment variables as described in the
 section.
 .It Cm IdentityFile
 Specifies a file from which the user's ECDSA, authenticator-hosted ECDSA,
-Ed25519, authenticator-hosted Ed25519 or RSA authentication identity is read.
+Ed25519, authenticator-hosted Ed25519, MLDSA44-ED25519,
+authenticator-hosted ML-DSA or RSA authentication identity is read.
 You can also specify a public key file to use the corresponding
 private key that is loaded in
 .Xr ssh-agent 1
@@ -1219,9 +1235,12 @@ The default is
 .Pa ~/.ssh/id_ecdsa ,
 .Pa ~/.ssh/id_ecdsa_sk ,
 .Pa ~/.ssh/id_ed25519 ,
-.Pa ~/.ssh/id_ed25519_sk
+.Pa ~/.ssh/id_ed25519_sk ,
+.Pa ~/.ssh/id_mldsa44_ed25519 ,
+.Pa ~/.ssh/id_mldsa44_sk ,
+.Pa ~/.ssh/id_mldsa65_sk
 and
-.Pa ~/.ssh/id_mldsa44_ed25519 .
+.Pa ~/.ssh/id_mldsa87_sk .
 Additionally, any identities represented by the authentication agent
 will be used for authentication unless
 .Cm IdentitiesOnly
@@ -1725,13 +1744,19 @@ webauthn-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,
 rsa-sha2-512-cert-v01@openssh.com,
 rsa-sha2-256-cert-v01@openssh.com,
 ssh-mldsa44-ed25519-cert,
+sk-mldsa44-cert-v01@openssh.com,
+sk-mldsa65-cert-v01@openssh.com,
+sk-mldsa87-cert-v01@openssh.com,
 ssh-ed25519,
 ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,
 sk-ssh-ed25519@openssh.com,
 sk-ecdsa-sha2-nistp256@openssh.com,
 webauthn-sk-ecdsa-sha2-nistp256@openssh.com,
 rsa-sha2-512,rsa-sha2-256,
-ssh-mldsa44-ed25519
+ssh-mldsa44-ed25519,
+sk-mldsa44@openssh.com,
+sk-mldsa65@openssh.com,
+sk-mldsa87@openssh.com
 .Ed
 .Pp
 The list of available signature algorithms may also be obtained using

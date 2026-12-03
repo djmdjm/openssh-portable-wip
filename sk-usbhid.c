@@ -67,7 +67,8 @@
 #define FIDO_CRED_PROT_UV_OPTIONAL_WITH_ID 0
 #endif
 
-# include "misc.h"
+#include "misc.h"
+#include "crypto_api.h"
 
 #ifndef SK_STANDALONE
 # include "log.h"
@@ -663,7 +664,7 @@ pack_public_key_ecdsa(const fido_cred_t *cred,
 #endif /* WITH_OPENSSL */
 
 static int
-pack_public_key_ed25519(const fido_cred_t *cred,
+pack_public_key_raw(const fido_cred_t *cred, size_t expected_len,
     struct sk_enroll_response *response)
 {
 	const uint8_t *ptr;
@@ -673,8 +674,9 @@ pack_public_key_ed25519(const fido_cred_t *cred,
 	response->public_key = NULL;
 	response->public_key_len = 0;
 
-	if ((len = fido_cred_pubkey_len(cred)) != 32) {
-		skdebug(__func__, "bad fido_cred_pubkey_len len %zu", len);
+	if ((len = fido_cred_pubkey_len(cred)) != expected_len) {
+		skdebug(__func__, "bad fido_cred_pubkey_len len %zu "
+		    "(expected %zu)", len, expected_len);
 		goto out;
 	}
 	if ((ptr = fido_cred_pubkey_ptr(cred)) == NULL) {
@@ -689,8 +691,11 @@ pack_public_key_ed25519(const fido_cred_t *cred,
 	memcpy(response->public_key, ptr, len);
 	ret = 0;
  out:
-	if (ret != 0)
+	if (ret != 0) {
 		free(response->public_key);
+		response->public_key = NULL;
+		response->public_key_len = 0;
+	}
 	return ret;
 }
 
@@ -704,7 +709,18 @@ pack_public_key(uint32_t alg, const fido_cred_t *cred,
 		return pack_public_key_ecdsa(cred, response);
 #endif /* WITH_OPENSSL */
 	case SSH_SK_ED25519:
-		return pack_public_key_ed25519(cred, response);
+		return pack_public_key_raw(cred, 32, response);
+#ifdef USE_MLDSA
+	case SSH_SK_MLDSA44:
+		return pack_public_key_raw(cred, MLDSA44_PUBLICKEYBYTES,
+		    response);
+	case SSH_SK_MLDSA65:
+		return pack_public_key_raw(cred, MLDSA65_PUBLICKEYBYTES,
+		    response);
+	case SSH_SK_MLDSA87:
+		return pack_public_key_raw(cred, MLDSA87_PUBLICKEYBYTES,
+		    response);
+#endif /* USE_MLDSA */
 	default:
 		return -1;
 	}
@@ -858,6 +874,35 @@ sk_enroll(uint32_t alg, const uint8_t *challenge, size_t challenge_len,
 	case SSH_SK_ED25519:
 		cose_alg = COSE_EDDSA;
 		break;
+#ifdef USE_MLDSA
+	case SSH_SK_MLDSA44:
+# ifdef COSE_MLDSA44
+		cose_alg = COSE_MLDSA44;
+		break;
+# else
+		skdebug(__func__, "libfido2 does not support COSE_MLDSA44");
+		ret = SSH_SK_ERR_UNSUPPORTED;
+		goto out;
+# endif
+	case SSH_SK_MLDSA65:
+# ifdef COSE_MLDSA65
+		cose_alg = COSE_MLDSA65;
+		break;
+# else
+		skdebug(__func__, "libfido2 does not support COSE_MLDSA65");
+		ret = SSH_SK_ERR_UNSUPPORTED;
+		goto out;
+# endif
+	case SSH_SK_MLDSA87:
+# ifdef COSE_MLDSA87
+		cose_alg = COSE_MLDSA87;
+		break;
+# else
+		skdebug(__func__, "libfido2 does not support COSE_MLDSA87");
+		ret = SSH_SK_ERR_UNSUPPORTED;
+		goto out;
+# endif
+#endif /* USE_MLDSA */
 	default:
 		skdebug(__func__, "unsupported key type %d", alg);
 		goto out;
@@ -1066,7 +1111,8 @@ pack_sig_ecdsa(fido_assert_t *assert, struct sk_sign_response *response)
 #endif /* WITH_OPENSSL */
 
 static int
-pack_sig_ed25519(fido_assert_t *assert, struct sk_sign_response *response)
+pack_sig_raw(fido_assert_t *assert, size_t expected_len,
+    struct sk_sign_response *response)
 {
 	const unsigned char *ptr;
 	size_t len;
@@ -1074,8 +1120,9 @@ pack_sig_ed25519(fido_assert_t *assert, struct sk_sign_response *response)
 
 	ptr = fido_assert_sig_ptr(assert, 0);
 	len = fido_assert_sig_len(assert, 0);
-	if (len != 64) {
-		skdebug(__func__, "bad length %zu", len);
+	if (ptr == NULL || len != expected_len) {
+		skdebug(__func__, "bad length %zu (expected %zu)",
+		    len, expected_len);
 		goto out;
 	}
 	response->sig_r_len = len;
@@ -1089,6 +1136,7 @@ pack_sig_ed25519(fido_assert_t *assert, struct sk_sign_response *response)
 	if (ret != 0) {
 		free(response->sig_r);
 		response->sig_r = NULL;
+		response->sig_r_len = 0;
 	}
 	return ret;
 }
@@ -1103,7 +1151,15 @@ pack_sig(uint32_t  alg, fido_assert_t *assert,
 		return pack_sig_ecdsa(assert, response);
 #endif /* WITH_OPENSSL */
 	case SSH_SK_ED25519:
-		return pack_sig_ed25519(assert, response);
+		return pack_sig_raw(assert, 64, response);
+#ifdef USE_MLDSA
+	case SSH_SK_MLDSA44:
+		return pack_sig_raw(assert, MLDSA44_SIGBYTES, response);
+	case SSH_SK_MLDSA65:
+		return pack_sig_raw(assert, MLDSA65_SIGBYTES, response);
+	case SSH_SK_MLDSA87:
+		return pack_sig_raw(assert, MLDSA87_SIGBYTES, response);
+#endif /* USE_MLDSA */
 	default:
 		return -1;
 	}
@@ -1353,6 +1409,23 @@ read_rks(struct sk_usbhid *sk, const char *pin,
 			case COSE_EDDSA:
 				alg = SSH_SK_ED25519;
 				break;
+#ifdef USE_MLDSA
+# ifdef COSE_MLDSA44
+			case COSE_MLDSA44:
+				alg = SSH_SK_MLDSA44;
+				break;
+# endif
+# ifdef COSE_MLDSA65
+			case COSE_MLDSA65:
+				alg = SSH_SK_MLDSA65;
+				break;
+# endif
+# ifdef COSE_MLDSA87
+			case COSE_MLDSA87:
+				alg = SSH_SK_MLDSA87;
+				break;
+# endif
+#endif /* USE_MLDSA */
 			default:
 				skdebug(__func__, "unsupported key type %d",
 				    fido_cred_type(cred));

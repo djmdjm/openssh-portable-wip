@@ -66,6 +66,7 @@ for key in `${SUDO} ${SSHD} -T | awk '$1=="hostkey"{print $2}'`; do
 	521*ECDSA*)	algos="$algos ecdsa-sha2-nistp521" ;;
 	*RSA*)		algos="$algos ssh-rsa rsa-sha2-256 rsa-sha2-512" ;;
 	*ED25519*)	algos="$algos ssh-ed25519" ;;
+	*SLH-DSA-SHA2-128F*) algos="$algos ssh-slh-dsa-sha2-128f" ;;
 	*) verbose "unknown host key type $key" ;;
 	esac
 done

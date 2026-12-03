@@ -291,6 +291,15 @@ sshkey_tests(void)
 	k1 = NULL;
 	TEST_DONE();
 
+	TEST_START("new/free KEY_SLH_DSA_SHA2_128F");
+	k1 = sshkey_new(KEY_SLH_DSA_SHA2_128F);
+	ASSERT_PTR_NE(k1, NULL);
+	ASSERT_PTR_EQ(k1->slh_dsa_sk, NULL);
+	ASSERT_PTR_EQ(k1->slh_dsa_pk, NULL);
+	sshkey_free(k1);
+	k1 = NULL;
+	TEST_DONE();
+
 #ifdef WITH_OPENSSL
 	TEST_START("generate KEY_RSA too small modulus");
 	ASSERT_INT_EQ(sshkey_generate(KEY_RSA, 128, &k1),
@@ -351,6 +360,16 @@ sshkey_tests(void)
 	ASSERT_INT_EQ(k1->type, KEY_MLDSA44_ED25519);
 	ASSERT_PTR_NE(k1->mldsa_ed25519_pk, NULL);
 	ASSERT_PTR_NE(k1->mldsa_ed25519_sk, NULL);
+	sshkey_free(k1);
+	k1 = NULL;
+	TEST_DONE();
+
+	TEST_START("generate KEY_SLH_DSA_SHA2_128F");
+	ASSERT_INT_EQ(sshkey_generate(KEY_SLH_DSA_SHA2_128F, 256, &k1), 0);
+	ASSERT_PTR_NE(k1, NULL);
+	ASSERT_INT_EQ(k1->type, KEY_SLH_DSA_SHA2_128F);
+	ASSERT_PTR_NE(k1->slh_dsa_pk, NULL);
+	ASSERT_PTR_NE(k1->slh_dsa_sk, NULL);
 	sshkey_free(k1);
 	k1 = NULL;
 	TEST_DONE();
@@ -426,6 +445,23 @@ sshkey_tests(void)
 	k1 = k2 = NULL;
 	TEST_DONE();
 
+	TEST_START("demote KEY_SLH_DSA_SHA2_128F");
+	ASSERT_INT_EQ(sshkey_generate(KEY_SLH_DSA_SHA2_128F, 256, &k2), 0);
+	ASSERT_INT_EQ(sshkey_from_private(k2, &k1), 0);
+	ASSERT_PTR_NE(k1, NULL);
+	ASSERT_PTR_NE(k2, k1);
+	ASSERT_INT_EQ(k1->type, KEY_SLH_DSA_SHA2_128F);
+	ASSERT_PTR_NE(k1->slh_dsa_pk, NULL);
+	ASSERT_PTR_EQ(k1->slh_dsa_sk, NULL);
+	TEST_DONE();
+
+	TEST_START("equal KEY_SLH_DSA_SHA2_128F/demoted KEY_SLH_DSA_SHA2_128F");
+	ASSERT_INT_EQ(sshkey_equal(k2, k1), 1);
+	sshkey_free(k1);
+	sshkey_free(k2);
+	k1 = k2 = NULL;
+	TEST_DONE();
+
 #ifdef WITH_OPENSSL
 	TEST_START("equal mismatched key types");
 	ASSERT_INT_EQ(sshkey_equal(kd, kr), 0);
@@ -450,6 +486,12 @@ sshkey_tests(void)
 	k1 = NULL;
 	ASSERT_INT_EQ(sshkey_generate(KEY_MLDSA44_ED25519, 256, &k1), 0);
 	ASSERT_INT_EQ(sshkey_generate(KEY_MLDSA44_ED25519, 256, &k2), 0);
+	ASSERT_INT_EQ(sshkey_equal(k2, k1), 0);
+	sshkey_free(k1);
+	sshkey_free(k2);
+	k1 = k2 = NULL;
+	ASSERT_INT_EQ(sshkey_generate(KEY_SLH_DSA_SHA2_128F, 256, &k1), 0);
+	ASSERT_INT_EQ(sshkey_generate(KEY_SLH_DSA_SHA2_128F, 256, &k2), 0);
 	ASSERT_INT_EQ(sshkey_equal(k2, k1), 0);
 	sshkey_free(k1);
 	sshkey_free(k2);
@@ -619,6 +661,16 @@ sshkey_tests(void)
 	k1 = k2 = NULL;
 	TEST_DONE();
 
+	TEST_START("sign and verify SLH-DSA-SHA2-128F");
+	k1 = get_private("slh_dsa_sha2_128f_1");
+	ASSERT_INT_EQ(sshkey_load_public(
+	    test_data_file("slh_dsa_sha2_128f_2.pub"), &k2, NULL), 0);
+	signature_tests(k1, k2, NULL);
+	sshkey_free(k1);
+	sshkey_free(k2);
+	k1 = k2 = NULL;
+	TEST_DONE();
+
 #ifdef WITH_OPENSSL
 	TEST_START("nested certificate");
 	ASSERT_INT_EQ(sshkey_load_cert(test_data_file("rsa_1"), &k1), 0);
@@ -736,6 +788,15 @@ sshkey_benchmarks(void)
 	TEST_DONE();
 	BENCH_FINISH("keys");
 
+	BENCH_START("generate SLH-DSA-SHA2-128F");
+	TEST_START("generate KEY_SLH_DSA_SHA2_128F");
+	ASSERT_INT_EQ(sshkey_generate(KEY_SLH_DSA_SHA2_128F, 256, &k), 0);
+	ASSERT_PTR_NE(k, NULL);
+	sshkey_free(k);
+	k = NULL;
+	TEST_DONE();
+	BENCH_FINISH("keys");
+
 #ifdef WITH_OPENSSL
 	/* sign */
 	signature_benchmark("RSA-1024/SHA1", KEY_RSA, 1024, "ssh-rsa", 0);
@@ -749,6 +810,8 @@ sshkey_benchmarks(void)
 	signature_benchmark("ECDSA-521", KEY_ECDSA, 521, NULL, 0);
 	signature_benchmark("ED25519", KEY_ED25519, 0, NULL, 0);
 	signature_benchmark("MLDSA44-ED25519", KEY_MLDSA44_ED25519, 0, NULL, 0);
+	signature_benchmark("SLH-DSA-SHA2-128F", KEY_SLH_DSA_SHA2_128F, 0,
+	    NULL, 0);
 
 	/* verify */
 	signature_benchmark("RSA-1024/SHA1", KEY_RSA, 1024, "ssh-rsa", 1);
@@ -763,4 +826,6 @@ sshkey_benchmarks(void)
 #endif /* WITH_OPENSSL */
 	signature_benchmark("ED25519", KEY_ED25519, 0, NULL, 1);
 	signature_benchmark("MLDSA44-ED25519", KEY_MLDSA44_ED25519, 0, NULL, 1);
+	signature_benchmark("SLH-DSA-SHA2-128F", KEY_SLH_DSA_SHA2_128F, 0,
+	    NULL, 1);
 }

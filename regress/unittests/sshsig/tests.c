@@ -116,6 +116,11 @@ tests(void)
 	check_sig("mldsa44-ed25519.pub", "mldsa44-ed25519.sig", msg, namespace);
 	TEST_DONE();
 
+	TEST_START("check SLH-DSA-SHA2-128F signature");
+	check_sig("slh-dsa-sha2-128f.pub", "slh-dsa-sha2-128f.sig", msg,
+	    namespace);
+	TEST_DONE();
+
 #ifdef ENABLE_SK
 #if defined(WITH_OPENSSL)
 	TEST_START("check ECDSA-SK signature");

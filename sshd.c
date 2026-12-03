@@ -1688,6 +1688,7 @@ main(int ac, char **av)
 		case KEY_ECDSA:
 		case KEY_ED25519:
 		case KEY_MLDSA44_ED25519:
+		case KEY_SLH_DSA_SHA2_128F:
 		case KEY_ECDSA_SK:
 		case KEY_ED25519_SK:
 			if (have_agent || key != NULL)

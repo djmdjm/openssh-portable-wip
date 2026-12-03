@@ -96,6 +96,8 @@ extern const struct sshkey_impl sshkey_ed25519_sk_cert_impl;
 extern const struct sshkey_impl sshkey_mldsa44_ed25519_impl;
 extern const struct sshkey_impl sshkey_mldsa44_ed25519_cert_impl;
 # endif /* USE_MLDSA */
+extern const struct sshkey_impl sshkey_slh_dsa_sha2_128f_impl;
+extern const struct sshkey_impl sshkey_slh_dsa_sha2_128f_cert_impl;
 #ifdef WITH_OPENSSL
 # ifdef ENABLE_SK
 extern const struct sshkey_impl sshkey_ecdsa_sk_impl;
@@ -128,6 +130,8 @@ const struct sshkey_impl * const keyimpls[] = {
 	&sshkey_mldsa44_ed25519_impl,
 	&sshkey_mldsa44_ed25519_cert_impl,
 #endif /* USE_MLDSA */
+	&sshkey_slh_dsa_sha2_128f_impl,
+	&sshkey_slh_dsa_sha2_128f_cert_impl,
 #ifdef WITH_OPENSSL
 	&sshkey_ecdsa_nistp256_impl,
 	&sshkey_ecdsa_nistp256_cert_impl,
@@ -443,6 +447,8 @@ sshkey_type_plain(int type)
 		return KEY_ED25519;
 	case KEY_MLDSA44_ED25519_CERT:
 		return KEY_MLDSA44_ED25519;
+	case KEY_SLH_DSA_SHA2_128F_CERT:
+		return KEY_SLH_DSA_SHA2_128F;
 	case KEY_ED25519_SK_CERT:
 		return KEY_ED25519_SK;
 	default:
@@ -465,6 +471,8 @@ sshkey_type_certified(int type)
 		return KEY_ED25519_CERT;
 	case KEY_MLDSA44_ED25519:
 		return KEY_MLDSA44_ED25519_CERT;
+	case KEY_SLH_DSA_SHA2_128F:
+		return KEY_SLH_DSA_SHA2_128F_CERT;
 	case KEY_ED25519_SK:
 		return KEY_ED25519_SK_CERT;
 	default:
@@ -3438,6 +3446,7 @@ sshkey_private_to_fileblob(struct sshkey *key, struct sshbuf *blob,
 	case KEY_ECDSA_SK:
 #endif /* WITH_OPENSSL */
 	case KEY_MLDSA44_ED25519:
+	case KEY_SLH_DSA_SHA2_128F:
 		return sshkey_private_to_blob2(key, blob, passphrase,
 		    comment, openssh_format_cipher, openssh_format_rounds);
 	default:

@@ -220,6 +220,7 @@ do_kex(char *kex)
 	do_kex_with_key(kex, NULL, NULL, NULL, KEY_ECDSA, 256);
 #endif /* WITH_OPENSSL */
 	do_kex_with_key(kex, NULL, NULL, NULL, KEY_ED25519, 256);
+	do_kex_with_key(kex, NULL, NULL, NULL, KEY_SLH_DSA_SHA2_128F, 256);
 }
 
 void

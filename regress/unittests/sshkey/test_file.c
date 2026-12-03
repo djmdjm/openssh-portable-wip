@@ -392,6 +392,71 @@ sshkey_file_tests(void)
 
 	sshkey_free(k1);
 
+	TEST_START("parse SLH-DSA-SHA2-128F from private");
+	buf = load_file("slh_dsa_sha2_128f_1");
+	ASSERT_INT_EQ(sshkey_parse_private_fileblob(buf, "", &k1, NULL), 0);
+	sshbuf_free(buf);
+	ASSERT_PTR_NE(k1, NULL);
+	ASSERT_INT_EQ(k1->type, KEY_SLH_DSA_SHA2_128F);
+	TEST_DONE();
+
+	TEST_START("parse SLH-DSA-SHA2-128F from private w/ passphrase");
+	buf = load_file("slh_dsa_sha2_128f_1_pw");
+	ASSERT_INT_EQ(sshkey_parse_private_fileblob(buf,
+	    (const char *)sshbuf_ptr(pw), &k2, NULL), 0);
+	sshbuf_free(buf);
+	ASSERT_PTR_NE(k2, NULL);
+	ASSERT_INT_EQ(sshkey_equal(k1, k2), 1);
+	sshkey_free(k2);
+	TEST_DONE();
+
+	TEST_START("load SLH-DSA-SHA2-128F from public");
+	ASSERT_INT_EQ(sshkey_load_public(
+	    test_data_file("slh_dsa_sha2_128f_1.pub"), &k2, NULL), 0);
+	ASSERT_PTR_NE(k2, NULL);
+	ASSERT_INT_EQ(sshkey_equal(k1, k2), 1);
+	sshkey_free(k2);
+	TEST_DONE();
+
+	TEST_START("load SLH-DSA-SHA2-128F cert");
+	ASSERT_INT_EQ(sshkey_load_cert(
+	    test_data_file("slh_dsa_sha2_128f_1"), &k2), 0);
+	ASSERT_PTR_NE(k2, NULL);
+	ASSERT_INT_EQ(k2->type, KEY_SLH_DSA_SHA2_128F_CERT);
+	ASSERT_INT_EQ(sshkey_equal(k1, k2), 0);
+	ASSERT_INT_EQ(sshkey_equal_public(k1, k2), 1);
+	TEST_DONE();
+
+	TEST_START("SLH-DSA-SHA2-128F key hex fingerprint");
+	buf = load_text_file("slh_dsa_sha2_128f_1.fp");
+	cp = sshkey_fingerprint(k1, SSH_DIGEST_SHA256, SSH_FP_BASE64);
+	ASSERT_PTR_NE(cp, NULL);
+	ASSERT_STRING_EQ(cp, (const char *)sshbuf_ptr(buf));
+	sshbuf_free(buf);
+	free(cp);
+	TEST_DONE();
+
+	TEST_START("SLH-DSA-SHA2-128F cert hex fingerprint");
+	buf = load_text_file("slh_dsa_sha2_128f_1-cert.fp");
+	cp = sshkey_fingerprint(k2, SSH_DIGEST_SHA256, SSH_FP_BASE64);
+	ASSERT_PTR_NE(cp, NULL);
+	ASSERT_STRING_EQ(cp, (const char *)sshbuf_ptr(buf));
+	sshbuf_free(buf);
+	free(cp);
+	sshkey_free(k2);
+	TEST_DONE();
+
+	TEST_START("SLH-DSA-SHA2-128F key bubblebabble fingerprint");
+	buf = load_text_file("slh_dsa_sha2_128f_1.fp.bb");
+	cp = sshkey_fingerprint(k1, SSH_DIGEST_SHA1, SSH_FP_BUBBLEBABBLE);
+	ASSERT_PTR_NE(cp, NULL);
+	ASSERT_STRING_EQ(cp, (const char *)sshbuf_ptr(buf));
+	sshbuf_free(buf);
+	free(cp);
+	TEST_DONE();
+
+	sshkey_free(k1);
+
 #ifdef ENABLE_SK
 #if defined(WITH_OPENSSL)
 	TEST_START("parse ECDSA-SK from private");

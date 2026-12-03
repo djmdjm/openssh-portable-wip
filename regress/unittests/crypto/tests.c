@@ -18,6 +18,7 @@ void mldsa_tests(void);
 void mlkem_tests(void);
 void ed25519_tests(void);
 void mldsa_eddsa_tests(void);
+void slhdsa_tests(void);
 
 struct sshbuf *load_text_file(const char *name);
 char *get_json_string(struct sshbuf *content, const char *key, int consume);
@@ -114,6 +115,7 @@ tests(void)
 #ifdef USE_MLDSA
 	mldsa_eddsa_tests();
 #endif
+	slhdsa_tests();
 }
 
 void

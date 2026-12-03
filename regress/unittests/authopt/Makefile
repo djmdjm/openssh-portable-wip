@@ -15,6 +15,7 @@ SRCS+=cipher-chachapoly.c chacha.c poly1305.c ssh-ecdsa-sk.c ssh-sk.c
 SRCS+=ssh-ed25519-sk.c sk-usbhid.c ssh-pkcs11-client.c
 SRCS+=ssherr-libcrypto.c
 SRCS+=ssh-mldsa-eddsa.c libcrux-mlkem-mldsa.c
+SRCS+=ssh-slh-dsa.c slh-dsa.c
 SRCS+=digest-openssl.c ed25519-openssl.c
 #SRCS+=digest-libc.c ed25519.c
 SRCS+=utf8.c

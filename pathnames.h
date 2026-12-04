@@ -95,6 +95,9 @@
 #define _PATH_SSH_CLIENT_ID_ECDSA_SK	_PATH_SSH_USER_DIR "/id_ecdsa_sk"
 #define _PATH_SSH_CLIENT_ID_ED25519_SK	_PATH_SSH_USER_DIR "/id_ed25519_sk"
 #define _PATH_SSH_CLIENT_ID_MLDSA44_ED25519 _PATH_SSH_USER_DIR "/id_mldsa44_ed25519"
+#define _PATH_SSH_CLIENT_ID_MLDSA44_SK	_PATH_SSH_USER_DIR "/id_mldsa44_sk"
+#define _PATH_SSH_CLIENT_ID_MLDSA65_SK	_PATH_SSH_USER_DIR "/id_mldsa65_sk"
+#define _PATH_SSH_CLIENT_ID_MLDSA87_SK	_PATH_SSH_USER_DIR "/id_mldsa87_sk"
 
 /*
  * Configuration file in user's home directory.  This file need not be

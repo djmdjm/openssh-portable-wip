@@ -95,6 +95,14 @@ extern const struct sshkey_impl sshkey_ed25519_sk_cert_impl;
 # ifdef USE_MLDSA
 extern const struct sshkey_impl sshkey_mldsa44_ed25519_impl;
 extern const struct sshkey_impl sshkey_mldsa44_ed25519_cert_impl;
+#  ifdef ENABLE_SK
+extern const struct sshkey_impl sshkey_mldsa44_sk_impl;
+extern const struct sshkey_impl sshkey_mldsa44_sk_cert_impl;
+extern const struct sshkey_impl sshkey_mldsa65_sk_impl;
+extern const struct sshkey_impl sshkey_mldsa65_sk_cert_impl;
+extern const struct sshkey_impl sshkey_mldsa87_sk_impl;
+extern const struct sshkey_impl sshkey_mldsa87_sk_cert_impl;
+#  endif /* ENABLE_SK */
 # endif /* USE_MLDSA */
 #ifdef WITH_OPENSSL
 # ifdef ENABLE_SK
@@ -127,6 +135,14 @@ const struct sshkey_impl * const keyimpls[] = {
 #ifdef USE_MLDSA
 	&sshkey_mldsa44_ed25519_impl,
 	&sshkey_mldsa44_ed25519_cert_impl,
+# ifdef ENABLE_SK
+	&sshkey_mldsa44_sk_impl,
+	&sshkey_mldsa44_sk_cert_impl,
+	&sshkey_mldsa65_sk_impl,
+	&sshkey_mldsa65_sk_cert_impl,
+	&sshkey_mldsa87_sk_impl,
+	&sshkey_mldsa87_sk_cert_impl,
+# endif /* ENABLE_SK */
 #endif /* USE_MLDSA */
 #ifdef WITH_OPENSSL
 	&sshkey_ecdsa_nistp256_impl,
@@ -422,6 +438,9 @@ sshkey_is_sk(const struct sshkey *k)
 	switch (sshkey_type_plain(k->type)) {
 	case KEY_ECDSA_SK:
 	case KEY_ED25519_SK:
+	case KEY_MLDSA44_SK:
+	case KEY_MLDSA65_SK:
+	case KEY_MLDSA87_SK:
 		return 1;
 	default:
 		return 0;
@@ -445,6 +464,12 @@ sshkey_type_plain(int type)
 		return KEY_MLDSA44_ED25519;
 	case KEY_ED25519_SK_CERT:
 		return KEY_ED25519_SK;
+	case KEY_MLDSA44_SK_CERT:
+		return KEY_MLDSA44_SK;
+	case KEY_MLDSA65_SK_CERT:
+		return KEY_MLDSA65_SK;
+	case KEY_MLDSA87_SK_CERT:
+		return KEY_MLDSA87_SK;
 	default:
 		return type;
 	}
@@ -467,6 +492,12 @@ sshkey_type_certified(int type)
 		return KEY_MLDSA44_ED25519_CERT;
 	case KEY_ED25519_SK:
 		return KEY_ED25519_SK_CERT;
+	case KEY_MLDSA44_SK:
+		return KEY_MLDSA44_SK_CERT;
+	case KEY_MLDSA65_SK:
+		return KEY_MLDSA65_SK_CERT;
+	case KEY_MLDSA87_SK:
+		return KEY_MLDSA87_SK_CERT;
 	default:
 		return -1;
 	}
@@ -3438,6 +3469,9 @@ sshkey_private_to_fileblob(struct sshkey *key, struct sshbuf *blob,
 	case KEY_ECDSA_SK:
 #endif /* WITH_OPENSSL */
 	case KEY_MLDSA44_ED25519:
+	case KEY_MLDSA44_SK:
+	case KEY_MLDSA65_SK:
+	case KEY_MLDSA87_SK:
 		return sshkey_private_to_blob2(key, blob, passphrase,
 		    comment, openssh_format_cipher, openssh_format_rounds);
 	default:

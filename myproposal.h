@@ -51,6 +51,9 @@
 	"rsa-sha2-512-cert-v01@openssh.com," \
 	"rsa-sha2-256-cert-v01@openssh.com," \
 	"ssh-mldsa44-ed25519-cert," \
+	"sk-mldsa44-cert-v01@openssh.com," \
+	"sk-mldsa65-cert-v01@openssh.com," \
+	"sk-mldsa87-cert-v01@openssh.com," \
 	"ssh-ed25519," \
 	"ecdsa-sha2-nistp256," \
 	"ecdsa-sha2-nistp384," \
@@ -60,7 +63,10 @@
 	"webauthn-sk-ecdsa-sha2-nistp256@openssh.com," \
 	"rsa-sha2-512," \
 	"rsa-sha2-256," \
-	"ssh-mldsa44-ed25519"
+	"ssh-mldsa44-ed25519," \
+	"sk-mldsa44@openssh.com," \
+	"sk-mldsa65@openssh.com," \
+	"sk-mldsa87@openssh.com"
 
 #define	KEX_SERVER_ENCRYPT \
 	"chacha20-poly1305@openssh.com," \
@@ -94,7 +100,10 @@
 	"webauthn-sk-ecdsa-sha2-nistp256@openssh.com," \
 	"rsa-sha2-512," \
 	"rsa-sha2-256," \
-	"ssh-mldsa44-ed25519"
+	"ssh-mldsa44-ed25519," \
+	"sk-mldsa44@openssh.com," \
+	"sk-mldsa65@openssh.com," \
+	"sk-mldsa87@openssh.com"
 
 #define	KEX_DEFAULT_COMP	"none,zlib@openssh.com"
 #define	KEX_DEFAULT_LANG	""

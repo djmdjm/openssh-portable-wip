@@ -1690,6 +1690,9 @@ main(int ac, char **av)
 		case KEY_MLDSA44_ED25519:
 		case KEY_ECDSA_SK:
 		case KEY_ED25519_SK:
+		case KEY_MLDSA44_SK:
+		case KEY_MLDSA65_SK:
+		case KEY_MLDSA87_SK:
 			if (have_agent || key != NULL)
 				sensitive_data.have_ssh2_key = 1;
 			break;

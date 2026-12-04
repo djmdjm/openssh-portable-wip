@@ -472,6 +472,12 @@ ssh-ed25519
 .It
 ssh-mldsa44-ed25519
 .It
+sk-mldsa44@openssh.com
+.It
+sk-mldsa65@openssh.com
+.It
+sk-mldsa87@openssh.com
+.It
 ssh-rsa
 .El
 .Pp
@@ -487,6 +493,9 @@ You don't want to type them in; instead, copy the
 .Pa id_ed25519.pub ,
 .Pa id_ed25519_sk.pub ,
 .Pa id_mldsa44_ed25519.pub ,
+.Pa id_mldsa44_sk.pub ,
+.Pa id_mldsa65_sk.pub ,
+.Pa id_mldsa87_sk.pub ,
 or the
 .Pa id_rsa.pub
 file and edit it.
@@ -657,16 +666,22 @@ option.
 Do not require demonstration of user presence
 for signatures made using this key.
 This option only makes sense for the FIDO authenticator algorithms
-.Cm ecdsa-sk
+.Cm ecdsa-sk ,
+.Cm ed25519-sk ,
+.Cm mldsa44-sk ,
+.Cm mldsa65-sk ,
 and
-.Cm ed25519-sk .
+.Cm mldsa87-sk .
 .It Cm verify-required
 Require that signatures made using this key attest that they verified
 the user, e.g. via a PIN.
 This option only makes sense for the FIDO authenticator algorithms
-.Cm ecdsa-sk
+.Cm ecdsa-sk ,
+.Cm ed25519-sk ,
+.Cm mldsa44-sk ,
+.Cm mldsa65-sk ,
 and
-.Cm ed25519-sk .
+.Cm mldsa87-sk .
 .It Cm restrict
 Enable all restrictions, i.e. disable port, agent and X11 forwarding,
 as well as disabling PTY allocation

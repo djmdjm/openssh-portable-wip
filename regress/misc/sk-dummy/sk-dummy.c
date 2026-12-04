@@ -211,6 +211,100 @@ pack_key_ed25519(struct sk_enroll_response *response)
 	return ret;
 }
 
+#ifdef USE_MLDSA
+static int
+mldsa_params(uint32_t alg, size_t *pklenp, size_t *sklenp, size_t *siglenp)
+{
+	switch (alg) {
+	case SSH_SK_MLDSA44:
+		*pklenp = MLDSA44_PUBLICKEYBYTES;
+		*sklenp = MLDSA44_SECRETKEYBYTES;
+		*siglenp = MLDSA44_SIGBYTES;
+		return 0;
+	case SSH_SK_MLDSA65:
+		*pklenp = MLDSA65_PUBLICKEYBYTES;
+		*sklenp = MLDSA65_SECRETKEYBYTES;
+		*siglenp = MLDSA65_SIGBYTES;
+		return 0;
+	case SSH_SK_MLDSA87:
+		*pklenp = MLDSA87_PUBLICKEYBYTES;
+		*sklenp = MLDSA87_SECRETKEYBYTES;
+		*siglenp = MLDSA87_SIGBYTES;
+		return 0;
+	default:
+		return -1;
+	}
+}
+
+static int
+mldsa_keypair_seeded(uint32_t alg, uint8_t *pk, uint8_t *sk,
+    const uint8_t *seed)
+{
+	switch (alg) {
+	case SSH_SK_MLDSA44:
+		return crypto_sign_mldsa44_keypair_seeded(pk, sk, seed);
+	case SSH_SK_MLDSA65:
+		return crypto_sign_mldsa65_keypair_seeded(pk, sk, seed);
+	case SSH_SK_MLDSA87:
+		return crypto_sign_mldsa87_keypair_seeded(pk, sk, seed);
+	default:
+		return -1;
+	}
+}
+
+static int
+pack_key_mldsa(uint32_t alg, struct sk_enroll_response *response)
+{
+	size_t pklen = 0, sklen = 0, siglen = 0;
+	uint8_t seed[MLDSA44_SEEDBYTES];
+	uint8_t *pk = NULL, *sk = NULL;
+	int ret = -1;
+
+	response->public_key = NULL;
+	response->public_key_len = 0;
+	response->key_handle = NULL;
+	response->key_handle_len = 0;
+
+	if (mldsa_params(alg, &pklen, &sklen, &siglen) != 0) {
+		skdebug(__func__, "unsupported key type %u", alg);
+		goto out;
+	}
+	if ((pk = malloc(pklen)) == NULL ||
+	    (sk = malloc(sklen)) == NULL) {
+		skdebug(__func__, "malloc failed");
+		goto out;
+	}
+	arc4random_buf(seed, sizeof(seed));
+	if (mldsa_keypair_seeded(alg, pk, sk, seed) != 0) {
+		skdebug(__func__, "mldsa_keypair_seeded failed");
+		goto out;
+	}
+	response->public_key = pk;
+	response->public_key_len = pklen;
+	pk = NULL; /* transferred */
+	if ((response->key_handle = malloc(sizeof(seed))) == NULL) {
+		skdebug(__func__, "malloc key_handle failed");
+		goto out;
+	}
+	memcpy(response->key_handle, seed, sizeof(seed));
+	response->key_handle_len = sizeof(seed);
+	ret = 0;
+ out:
+	explicit_bzero(seed, sizeof(seed));
+	freezero(sk, sklen);
+	free(pk);
+	if (ret != 0) {
+		free(response->public_key);
+		free(response->key_handle);
+		response->public_key = NULL;
+		response->public_key_len = 0;
+		response->key_handle = NULL;
+		response->key_handle_len = 0;
+	}
+	return ret;
+}
+#endif /* USE_MLDSA */
+
 static int
 check_options(struct sk_option **options)
 {
@@ -260,6 +354,14 @@ sk_enroll(uint32_t alg, const uint8_t *challenge, size_t challenge_len,
 		if (pack_key_ed25519(response) != 0)
 			goto out;
 		break;
+#ifdef USE_MLDSA
+	case SSH_SK_MLDSA44:
+	case SSH_SK_MLDSA65:
+	case SSH_SK_MLDSA87:
+		if (pack_key_mldsa(alg, response) != 0)
+			goto out;
+		break;
+#endif /* USE_MLDSA */
 	default:
 		skdebug(__func__, "unsupported key type %d", alg);
 		goto out;
@@ -475,6 +577,100 @@ sig_ed25519(const uint8_t *message, size_t message_len,
 	return ret;
 }
 
+#ifdef USE_MLDSA
+static int
+sig_mldsa(uint32_t alg, const uint8_t *message, size_t message_len,
+    const char *application, uint32_t counter, uint8_t flags,
+    const uint8_t *key_handle, size_t key_handle_len,
+    struct sk_sign_response *response)
+{
+	size_t pklen = 0, sklen = 0, siglen = 0, o;
+	int ret = -1, r = -1;
+	SHA2_CTX ctx;
+	uint8_t apphash[SHA256_DIGEST_LENGTH];
+	uint8_t signbuf[sizeof(apphash) + sizeof(flags) +
+	    sizeof(counter) + SHA256_DIGEST_LENGTH];
+	uint8_t *pk = NULL, *sk = NULL, *sig = NULL;
+
+	if (mldsa_params(alg, &pklen, &sklen, &siglen) != 0) {
+		skdebug(__func__, "unsupported key type %u", alg);
+		goto out;
+	}
+	if (key_handle_len != MLDSA44_SEEDBYTES) {
+		skdebug(__func__, "bad key handle length %zu", key_handle_len);
+		goto out;
+	}
+	if (message_len != SHA256_DIGEST_LENGTH) {
+		skdebug(__func__, "bad message len %zu", message_len);
+		goto out;
+	}
+	if ((pk = malloc(pklen)) == NULL ||
+	    (sk = malloc(sklen)) == NULL ||
+	    (sig = malloc(siglen)) == NULL) {
+		skdebug(__func__, "malloc failed");
+		goto out;
+	}
+	if (mldsa_keypair_seeded(alg, pk, sk, key_handle) != 0) {
+		skdebug(__func__, "mldsa_keypair_seeded failed");
+		goto out;
+	}
+	SHA256Init(&ctx);
+	SHA256Update(&ctx, (const u_char *)application, strlen(application));
+	SHA256Final(apphash, &ctx);
+
+	memcpy(signbuf, apphash, sizeof(apphash));
+	o = sizeof(apphash);
+	signbuf[o++] = flags;
+	signbuf[o++] = (counter >> 24) & 0xff;
+	signbuf[o++] = (counter >> 16) & 0xff;
+	signbuf[o++] = (counter >> 8) & 0xff;
+	signbuf[o++] = counter & 0xff;
+	memcpy(signbuf + o, message, message_len);
+	o += message_len;
+	if (o != sizeof(signbuf)) {
+		skdebug(__func__, "bad sign buf len %zu, expected %zu",
+		    o, sizeof(signbuf));
+		goto out;
+	}
+
+	switch (alg) {
+	case SSH_SK_MLDSA44:
+		r = crypto_sign_mldsa44(sig, signbuf, sizeof(signbuf),
+		    NULL, 0, sk);
+		break;
+	case SSH_SK_MLDSA65:
+		r = crypto_sign_mldsa65(sig, signbuf, sizeof(signbuf),
+		    NULL, 0, sk);
+		break;
+	case SSH_SK_MLDSA87:
+		r = crypto_sign_mldsa87(sig, signbuf, sizeof(signbuf),
+		    NULL, 0, sk);
+		break;
+	}
+	if (r != 0) {
+		skdebug(__func__, "mldsa sign failed");
+		goto out;
+	}
+	response->sig_r = sig;
+	response->sig_r_len = siglen;
+	sig = NULL; /* transferred */
+	ret = 0;
+ out:
+	explicit_bzero(&ctx, sizeof(ctx));
+	explicit_bzero(apphash, sizeof(apphash));
+	explicit_bzero(signbuf, sizeof(signbuf));
+	freezero(sk, sklen);
+	freezero(pk, pklen);
+	free(sig);
+	if (ret != 0) {
+		free(response->sig_r);
+		response->sig_r = NULL;
+		response->sig_r_len = 0;
+	}
+	return ret;
+}
+#endif /* USE_MLDSA */
+
 int
 sk_sign(uint32_t alg, const uint8_t *data, size_t datalen,
     const char *application, const uint8_t *key_handle, size_t key_handle_len,
@@ -515,6 +711,16 @@ sk_sign(uint32_t alg, const uint8_t *data, size_t datalen,
 		    response) != 0)
 			goto out;
 		break;
+#ifdef USE_MLDSA
+	case SSH_SK_MLDSA44:
+	case SSH_SK_MLDSA65:
+	case SSH_SK_MLDSA87:
+		if (sig_mldsa(alg, message, sizeof(message), application,
+		    response->counter, flags, key_handle, key_handle_len,
+		    response) != 0)
+			goto out;
+		break;
+#endif /* USE_MLDSA */
 	default:
 		skdebug(__func__, "unsupported key type %d", alg);
 		goto out;

@@ -305,9 +305,12 @@ The default is
 .Pa ~/.ssh/id_ecdsa ,
 .Pa ~/.ssh/id_ecdsa_sk ,
 .Pa ~/.ssh/id_ed25519 ,
-.Pa ~/.ssh/id_ed25519_sk
+.Pa ~/.ssh/id_ed25519_sk ,
+.Pa ~/.ssh/id_mldsa44_ed25519 ,
+.Pa ~/.ssh/id_mldsa44_sk ,
+.Pa ~/.ssh/id_mldsa65_sk
 and
-.Pa ~/.ssh/id_mldsa44_ed25519 .
+.Pa ~/.ssh/id_mldsa87_sk .
 Identity files may also be specified on
 a per-host basis in the configuration file.
 It is possible to have multiple
@@ -900,6 +903,12 @@ Ed25519
 authenticator-hosted Ed25519
 .It Pa ~/.ssh/id_mldsa44_ed25519
 MLDSA44-ED25519
+.It Pa ~/.ssh/id_mldsa44_sk
+authenticator-hosted ML-DSA-44
+.It Pa ~/.ssh/id_mldsa65_sk
+authenticator-hosted ML-DSA-65
+.It Pa ~/.ssh/id_mldsa87_sk
+authenticator-hosted ML-DSA-87
 .It Pa ~/.ssh/id_rsa
 RSA
 .El
@@ -1501,6 +1510,9 @@ above.
 .It Pa ~/.ssh/id_ed25519
 .It Pa ~/.ssh/id_ed25519_sk
 .It Pa ~/.ssh/id_mldsa44_ed25519
+.It Pa ~/.ssh/id_mldsa44_sk
+.It Pa ~/.ssh/id_mldsa65_sk
+.It Pa ~/.ssh/id_mldsa87_sk
 .It Pa ~/.ssh/id_rsa
 Contains the private key for authentication.
 These files
@@ -1517,6 +1529,9 @@ sensitive part of this file using AES-128.
 .It Pa ~/.ssh/id_ed25519.pub
 .It Pa ~/.ssh/id_ed25519_sk.pub
 .It Pa ~/.ssh/id_mldsa44_ed25519.pub
+.It Pa ~/.ssh/id_mldsa44_sk.pub
+.It Pa ~/.ssh/id_mldsa65_sk.pub
+.It Pa ~/.ssh/id_mldsa87_sk.pub
 .It Pa ~/.ssh/id_rsa.pub
 Contains the public key for authentication.
 These files are not

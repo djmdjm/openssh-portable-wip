@@ -273,6 +273,18 @@ ask_filename(struct passwd *pw, const char *prompt)
 		case KEY_MLDSA44_ED25519_CERT:
 			name = _PATH_SSH_CLIENT_ID_MLDSA44_ED25519;
 			break;
+		case KEY_MLDSA44_SK:
+		case KEY_MLDSA44_SK_CERT:
+			name = _PATH_SSH_CLIENT_ID_MLDSA44_SK;
+			break;
+		case KEY_MLDSA65_SK:
+		case KEY_MLDSA65_SK_CERT:
+			name = _PATH_SSH_CLIENT_ID_MLDSA65_SK;
+			break;
+		case KEY_MLDSA87_SK:
+		case KEY_MLDSA87_SK_CERT:
+			name = _PATH_SSH_CLIENT_ID_MLDSA87_SK;
+			break;
 		default:
 			fatal("bad key type");
 		}
@@ -3268,8 +3280,26 @@ do_download_sk(const char *skprovider, const char *device)
 		freezero(pin, strlen(pin));
 
 	for (i = 0; i < nsrks; i++) {
+		const char *ktype;
+
 		key = srks[i]->key;
-		if (key->type != KEY_ECDSA_SK && key->type != KEY_ED25519_SK) {
+		switch (key->type) {
+		case KEY_ECDSA_SK:
+			ktype = "ecdsa_sk";
+			break;
+		case KEY_ED25519_SK:
+			ktype = "ed25519_sk";
+			break;
+		case KEY_MLDSA44_SK:
+			ktype = "mldsa44_sk";
+			break;
+		case KEY_MLDSA65_SK:
+			ktype = "mldsa65_sk";
+			break;
+		case KEY_MLDSA87_SK:
+			ktype = "mldsa87_sk";
+			break;
+		default:
 			error("Unsupported key type %s (%d)",
 			    sshkey_type(key), key->type);
 			continue;
@@ -3281,8 +3311,7 @@ do_download_sk(const char *skprovider, const char *device)
 		    sshkey_type(key), fp, key->sk_application, key->sk_flags);
 		ext = sk_suffix(key->sk_application,
 		    srks[i]->user_id, srks[i]->user_id_len);
-		xasprintf(&path, "id_%s_rk%s%s",
-		    key->type == KEY_ECDSA_SK ? "ecdsa_sk" : "ed25519_sk",
+		xasprintf(&path, "id_%s_rk%s%s", ktype,
 		    *ext == '\0' ? "" : "_", ext);
 
 		/* If the file already exists, ask the user to confirm. */
@@ -3371,7 +3400,8 @@ usage(void)
 	fprintf(stderr,
 	    "usage: ssh-keygen [-q] [-a rounds] [-b bits] [-C comment] [-f output_keyfile]\n"
 	    "                  [-m format] [-N new_passphrase] [-O option]\n"
-	    "                  [-t ecdsa|ecdsa-sk|ed25519|ed25519-sk|mldsa44-ed25519|rsa]\n"
+	    "                  [-t ecdsa|ecdsa-sk|ed25519|ed25519-sk|mldsa44-ed25519|\n"
+	    "                      mldsa44-sk|mldsa65-sk|mldsa87-sk|rsa]\n"
 	    "                  [-w provider] [-Z cipher]\n"
 	    "       ssh-keygen -p [-a rounds] [-f keyfile] [-m format] [-N new_passphrase]\n"
 	    "                   [-P old_passphrase] [-Z cipher]\n"
@@ -3915,6 +3945,9 @@ main(int argc, char **argv)
 	switch (type) {
 	case KEY_ECDSA_SK:
 	case KEY_ED25519_SK:
+	case KEY_MLDSA44_SK:
+	case KEY_MLDSA65_SK:
+	case KEY_MLDSA87_SK:
 		for (i = 0; i < nopts; i++) {
 			if (strcasecmp(opts[i], "no-touch-required") == 0) {
 				sk_flags &= ~SSH_SK_USER_PRESENCE_REQD;

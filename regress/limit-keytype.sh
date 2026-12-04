@@ -13,12 +13,16 @@ mv $OBJ/ssh_proxy $OBJ/ssh_proxy.orig
 
 ktype1=ed25519; ktype2=ed25519; ktype3=ed25519;
 ktype4=ed25519; ktype5=ed25519; ktype6=ed25519;
+ktype7=ed25519; ktype8=ed25519; ktype9=ed25519;
 for t in $SSH_KEYTYPES ; do 
 	case "$t" in
 		ssh-rsa)	ktype2=rsa ;;
 		ecdsa*)		ktype3=ecdsa ;;  # unused
 		sk-ssh-ed25519@openssh.com)		ktype5=ed25519-sk ;;
 		sk-ecdsa-sha2-nistp256@openssh.com)	ktype6=ecdsa-sk ;;
+		sk-mldsa44@openssh.com)			ktype7=mldsa44-sk ;;
+		sk-mldsa65@openssh.com)			ktype8=mldsa65-sk ;;
+		sk-mldsa87@openssh.com)			ktype9=mldsa87-sk ;;
 	esac
 done
 
@@ -38,6 +42,12 @@ ${SSHKEYGEN} -q -N '' -t $ktype4 -f $OBJ/user_key4 || \
 ${SSHKEYGEN} -q -N '' -t $ktype5 -f $OBJ/user_key5 || \
 	fatal "ssh-keygen failed"
 ${SSHKEYGEN} -q -N '' -t $ktype6 -f $OBJ/user_key6 || \
+	fatal "ssh-keygen failed"
+${SSHKEYGEN} -q -N '' -t $ktype7 -f $OBJ/user_key7 || \
+	fatal "ssh-keygen failed"
+${SSHKEYGEN} -q -N '' -t $ktype8 -f $OBJ/user_key8 || \
+	fatal "ssh-keygen failed"
+${SSHKEYGEN} -q -N '' -t $ktype9 -f $OBJ/user_key9 || \
 	fatal "ssh-keygen failed"
 ${SSHKEYGEN} -q -s $OBJ/user_ca_key -I "regress user key for $USER" \
 	-z $$ -n ${USER},mekmitasdigoat $OBJ/user_key3 ||
@@ -77,6 +87,9 @@ keytype() {
 		rsa)		printf "rsa-sha2-256,rsa-sha2-512,ssh-rsa" ;;
 		sk-ecdsa)	printf "sk-ecdsa-*" ;;
 		sk-ssh-ed25519)	printf "sk-ssh-ed25519-*" ;;
+		sk-mldsa44)	printf "sk-mldsa44-*" ;;
+		sk-mldsa65)	printf "sk-mldsa65-*" ;;
+		sk-mldsa87)	printf "sk-mldsa87-*" ;;
 	esac
 }
 

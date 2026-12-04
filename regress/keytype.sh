@@ -18,6 +18,9 @@ for i in ${SSH_KEYTYPES}; do
 		sk-ssh-ed25519*)	ktypes="$ktypes ed25519-sk" ;;
 		sk-ecdsa-sha2-nistp256*) ktypes="$ktypes ecdsa-sk" ;;
 		ssh-mldsa44-ed25519*)	ktypes="$ktypes mldsa44-ed25519" ;;
+		sk-mldsa44@openssh.com) ktypes="$ktypes mldsa44-sk" ;;
+		sk-mldsa65@openssh.com) ktypes="$ktypes mldsa65-sk" ;;
+		sk-mldsa87@openssh.com) ktypes="$ktypes mldsa87-sk" ;;
 	esac
 done
 
@@ -44,6 +47,9 @@ kname_to_ktype() {
 	ed25519-sk)	echo sk-ssh-ed25519@openssh.com;;
 	ecdsa-sk)	echo sk-ecdsa-sha2-nistp256@openssh.com;;
 	mldsa44-ed25519) echo ssh-mldsa44-ed25519;;
+	mldsa44-sk)	echo sk-mldsa44@openssh.com;;
+	mldsa65-sk)	echo sk-mldsa65@openssh.com;;
+	mldsa87-sk)	echo sk-mldsa87@openssh.com;;
 	esac
 }
 

@@ -106,8 +106,11 @@ $HOME/.ssh/id_rsa RSA
 $HOME/.ssh/id_ecdsa ECDSA
 $HOME/.ssh/id_ecdsa_sk ECDSA-SK
 $HOME/.ssh/id_ed25519 ED25519
-$HOME/.ssh/id_ed25519_sk 
-$HOME/.ssh/id_mldsa44_ed25519 
+$HOME/.ssh/id_ed25519_sk
+$HOME/.ssh/id_mldsa44_ed25519
+$HOME/.ssh/id_mldsa44_sk
+$HOME/.ssh/id_mldsa65_sk
+$HOME/.ssh/id_mldsa87_sk
 EOF
 
 awk '{print $1 " " $2}' <  $OBJ/prio_implicit.out > $OBJ/prio_implicit.got

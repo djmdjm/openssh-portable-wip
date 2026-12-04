@@ -28,6 +28,7 @@
 
 #include "authfile.h"
 #include "common.h"
+#include "crypto_api.h"
 #include "ssh2.h"
 
 void sshkey_tests(void);
@@ -241,6 +242,64 @@ sshkey_tests(void)
 	struct sshkey *k1 = NULL, *k2 = NULL, *k3 = NULL, *k4 = NULL;
 	struct sshkey *kr = NULL, *kd = NULL, *ke = NULL, *kf = NULL;
 	struct sshbuf *b = NULL;
+#if defined(ENABLE_SK) && defined(USE_MLDSA)
+	static const struct {
+		const char *priv1;
+		const char *pub2;
+		const char *ssh_name;
+		const char *cert_name;
+		const char *shortname;
+		const char *cert_shortname;
+		const char *webauthn_name;
+		const char *mismatch_name;
+		int type;
+		int cert_type;
+		size_t siglen;
+	} mldsa_sk_cases[] = {
+		{
+			"mldsa44_sk1",
+			"mldsa44_sk2.pub",
+			"sk-mldsa44@openssh.com",
+			"sk-mldsa44-cert-v01@openssh.com",
+			"MLDSA44-SK",
+			"MLDSA44-SK-CERT",
+			"webauthn-sk-mldsa44@openssh.com",
+			"sk-mldsa65@openssh.com",
+			KEY_MLDSA44_SK,
+			KEY_MLDSA44_SK_CERT,
+			MLDSA44_SIGBYTES
+		},
+		{
+			"mldsa65_sk1",
+			"mldsa65_sk2.pub",
+			"sk-mldsa65@openssh.com",
+			"sk-mldsa65-cert-v01@openssh.com",
+			"MLDSA65-SK",
+			"MLDSA65-SK-CERT",
+			"webauthn-sk-mldsa65@openssh.com",
+			"sk-mldsa87@openssh.com",
+			KEY_MLDSA65_SK,
+			KEY_MLDSA65_SK_CERT,
+			MLDSA65_SIGBYTES
+		},
+		{
+			"mldsa87_sk1",
+			"mldsa87_sk2.pub",
+			"sk-mldsa87@openssh.com",
+			"sk-mldsa87-cert-v01@openssh.com",
+			"MLDSA87-SK",
+			"MLDSA87-SK-CERT",
+			"webauthn-sk-mldsa87@openssh.com",
+			"sk-mldsa44@openssh.com",
+			KEY_MLDSA87_SK,
+			KEY_MLDSA87_SK_CERT,
+			MLDSA87_SIGBYTES
+		},
+	};
+	size_t i;
+	u_char zeros[MLDSA87_SIGBYTES];
+	const u_char msg[] = "test message";
+#endif
 
 	TEST_START("new invalid");
 	k1 = sshkey_new(-42);
@@ -664,6 +723,203 @@ sshkey_tests(void)
 	sshbuf_free(b);
 	TEST_DONE();
 #endif /* WITH_OPENSSL */
+
+#if defined(ENABLE_SK) && defined(USE_MLDSA)
+	memset(zeros, 0, sizeof(zeros));
+	for (i = 0; i < sizeof(mldsa_sk_cases) /
+	    sizeof(mldsa_sk_cases[0]); i++) {
+		struct sshkey *ca = NULL;
+
+		test_subtest_info("%s", mldsa_sk_cases[i].ssh_name);
+
+		TEST_START("MLDSA-SK type helpers");
+		ASSERT_INT_EQ(sshkey_type_from_name(
+		    mldsa_sk_cases[i].ssh_name),
+		    mldsa_sk_cases[i].type);
+		ASSERT_INT_EQ(sshkey_type_from_name(
+		    mldsa_sk_cases[i].cert_name),
+		    mldsa_sk_cases[i].cert_type);
+		ASSERT_INT_EQ(sshkey_type_from_name(
+		    mldsa_sk_cases[i].webauthn_name), KEY_UNSPEC);
+		ASSERT_INT_EQ(sshkey_type_from_shortname(
+		    mldsa_sk_cases[i].shortname),
+		    mldsa_sk_cases[i].type);
+		ASSERT_INT_EQ(sshkey_type_from_shortname(
+		    mldsa_sk_cases[i].cert_shortname), KEY_UNSPEC);
+		ASSERT_INT_EQ(sshkey_type_plain(
+		    mldsa_sk_cases[i].type),
+		    mldsa_sk_cases[i].type);
+		ASSERT_INT_EQ(sshkey_type_plain(
+		    mldsa_sk_cases[i].cert_type),
+		    mldsa_sk_cases[i].type);
+		ASSERT_INT_EQ(sshkey_type_is_cert(
+		    mldsa_sk_cases[i].type), 0);
+		ASSERT_INT_EQ(sshkey_type_is_cert(
+		    mldsa_sk_cases[i].cert_type), 1);
+		ASSERT_PTR_NE(sshkey_sigalg_by_name(
+		    mldsa_sk_cases[i].ssh_name), NULL);
+		ASSERT_STRING_EQ(sshkey_sigalg_by_name(
+		    mldsa_sk_cases[i].ssh_name),
+		    mldsa_sk_cases[i].ssh_name);
+		ASSERT_PTR_EQ(sshkey_sigalg_by_name(
+		    mldsa_sk_cases[i].webauthn_name), NULL);
+		ASSERT_INT_EQ(sshkey_match_keyname_to_sigalgs(
+		    mldsa_sk_cases[i].ssh_name,
+		    mldsa_sk_cases[i].ssh_name), 1);
+		ASSERT_INT_EQ(sshkey_match_keyname_to_sigalgs(
+		    mldsa_sk_cases[i].ssh_name,
+		    mldsa_sk_cases[i].cert_name), 0);
+		TEST_DONE();
+
+		TEST_START("MLDSA-SK serialization and certification");
+		k1 = get_private(mldsa_sk_cases[i].priv1);
+		ASSERT_INT_EQ(sshkey_load_public(test_data_file(
+		    mldsa_sk_cases[i].pub2), &k2, NULL), 0);
+		ASSERT_INT_EQ(sshkey_is_sk(k1), 1);
+		ASSERT_INT_EQ(sshkey_is_cert(k1), 0);
+		ASSERT_STRING_EQ(sshkey_type(k1),
+		    mldsa_sk_cases[i].shortname);
+		ASSERT_STRING_EQ(sshkey_ssh_name(k1),
+		    mldsa_sk_cases[i].ssh_name);
+		ASSERT_STRING_EQ(sshkey_ssh_name_plain(k1),
+		    mldsa_sk_cases[i].ssh_name);
+		ASSERT_U_INT_EQ(sshkey_size(k1), 256);
+		ASSERT_INT_EQ(sshkey_equal(k1, k2), 0);
+		ASSERT_INT_EQ(sshkey_equal_public(k1, k2), 0);
+
+		ASSERT_INT_EQ(sshkey_from_private(k1, &k3), 0);
+		ASSERT_INT_EQ(sshkey_is_sk(k3), 1);
+		ASSERT_INT_EQ(sshkey_equal(k1, k3), 1);
+		ASSERT_U_INT_EQ(sshkey_size(k3), 256);
+
+		b = sshbuf_new();
+		ASSERT_PTR_NE(b, NULL);
+		ASSERT_INT_EQ(sshkey_putb(k3, b), 0);
+		ASSERT_INT_EQ(sshkey_from_blob(sshbuf_ptr(b),
+		    sshbuf_len(b), &k4), 0);
+		ASSERT_INT_EQ(sshkey_equal(k3, k4), 1);
+		sshkey_free(k4);
+		k4 = NULL;
+
+		sshbuf_reset(b);
+		ASSERT_INT_EQ(sshkey_private_serialize(k1, b), 0);
+		ASSERT_INT_EQ(sshkey_private_deserialize(b, &k4), 0);
+		ASSERT_INT_EQ(sshkey_equal(k1, k4), 1);
+
+		ca = get_private("ed25519_1");
+		ASSERT_INT_EQ(sshkey_to_certified(k4), 0);
+		ASSERT_INT_EQ(k4->type, mldsa_sk_cases[i].cert_type);
+		ASSERT_INT_EQ(sshkey_is_cert(k4), 1);
+		ASSERT_INT_EQ(sshkey_is_sk(k4), 1);
+		ASSERT_STRING_EQ(sshkey_type(k4),
+		    mldsa_sk_cases[i].cert_shortname);
+		ASSERT_STRING_EQ(sshkey_ssh_name(k4),
+		    mldsa_sk_cases[i].cert_name);
+		ASSERT_STRING_EQ(sshkey_ssh_name_plain(k4),
+		    mldsa_sk_cases[i].ssh_name);
+		ASSERT_U_INT_EQ(sshkey_size(k4), 256);
+		k4->cert->type = SSH2_CERT_TYPE_USER;
+		k4->cert->serial = 42;
+		k4->cert->key_id = strdup("mldsa-sk-test");
+		ASSERT_PTR_NE(k4->cert->key_id, NULL);
+		k4->cert->valid_after = 0;
+		k4->cert->valid_before = (uint64_t)-1;
+		ASSERT_INT_EQ(sshkey_from_private(ca,
+		    &k4->cert->signature_key), 0);
+		ASSERT_INT_EQ(sshkey_certify(k4, ca, NULL, NULL,
+		    NULL), 0);
+
+		sshbuf_reset(b);
+		ASSERT_INT_EQ(sshkey_putb(k4, b), 0);
+		ASSERT_INT_EQ(sshkey_from_blob(sshbuf_ptr(b),
+		    sshbuf_len(b), &kr), 0);
+		ASSERT_INT_EQ(kr->type, mldsa_sk_cases[i].cert_type);
+		ASSERT_INT_EQ(sshkey_equal(k4, kr), 1);
+		ASSERT_INT_EQ(sshkey_equal_public(k1, kr), 1);
+		sshkey_free(kr);
+		kr = NULL;
+
+		sshbuf_reset(b);
+		ASSERT_INT_EQ(sshkey_private_serialize(k4, b), 0);
+		ASSERT_INT_EQ(sshkey_private_deserialize(b, &kr), 0);
+		ASSERT_INT_EQ(kr->type, mldsa_sk_cases[i].cert_type);
+		ASSERT_INT_EQ(sshkey_equal(k4, kr), 1);
+		ASSERT_INT_EQ(sshkey_drop_cert(kr), 0);
+		ASSERT_INT_EQ(sshkey_is_cert(kr), 0);
+		ASSERT_INT_EQ(kr->type, mldsa_sk_cases[i].type);
+		ASSERT_INT_EQ(sshkey_equal_public(k1, kr), 1);
+		sshkey_free(kr);
+		sshkey_free(k4);
+		sshkey_free(ca);
+		kr = k4 = NULL;
+		TEST_DONE();
+
+		TEST_START("MLDSA-SK verify negative cases");
+		sshbuf_reset(b);
+		ASSERT_INT_EQ(sshbuf_put_cstring(b,
+		    mldsa_sk_cases[i].webauthn_name), 0);
+		ASSERT_INT_EQ(sshbuf_put_string(b, zeros,
+		    mldsa_sk_cases[i].siglen), 0);
+		ASSERT_INT_EQ(sshbuf_put_u8(b, 1), 0);
+		ASSERT_INT_EQ(sshbuf_put_u32(b, 1), 0);
+		ASSERT_INT_EQ(sshkey_verify(k3, sshbuf_ptr(b),
+		    sshbuf_len(b), msg, sizeof(msg) - 1, NULL, 0,
+		    NULL), SSH_ERR_KEY_TYPE_MISMATCH);
+
+		sshbuf_reset(b);
+		ASSERT_INT_EQ(sshbuf_put_cstring(b,
+		    mldsa_sk_cases[i].mismatch_name), 0);
+		ASSERT_INT_EQ(sshbuf_put_string(b, zeros,
+		    mldsa_sk_cases[i].siglen), 0);
+		ASSERT_INT_EQ(sshbuf_put_u8(b, 1), 0);
+		ASSERT_INT_EQ(sshbuf_put_u32(b, 1), 0);
+		ASSERT_INT_EQ(sshkey_verify(k3, sshbuf_ptr(b),
+		    sshbuf_len(b), msg, sizeof(msg) - 1, NULL, 0,
+		    NULL), SSH_ERR_KEY_TYPE_MISMATCH);
+
+		sshbuf_reset(b);
+		ASSERT_INT_EQ(sshbuf_put_cstring(b,
+		    mldsa_sk_cases[i].ssh_name), 0);
+		ASSERT_INT_EQ(sshbuf_put_string(b, zeros,
+		    mldsa_sk_cases[i].siglen - 1), 0);
+		ASSERT_INT_EQ(sshbuf_put_u8(b, 1), 0);
+		ASSERT_INT_EQ(sshbuf_put_u32(b, 1), 0);
+		ASSERT_INT_EQ(sshkey_verify(k3, sshbuf_ptr(b),
+		    sshbuf_len(b), msg, sizeof(msg) - 1, NULL, 0,
+		    NULL), SSH_ERR_INVALID_FORMAT);
+
+		sshbuf_reset(b);
+		ASSERT_INT_EQ(sshbuf_put_cstring(b,
+		    mldsa_sk_cases[i].ssh_name), 0);
+		ASSERT_INT_EQ(sshbuf_put_string(b, zeros,
+		    mldsa_sk_cases[i].siglen), 0);
+		ASSERT_INT_EQ(sshbuf_put_u8(b, 1), 0);
+		ASSERT_INT_EQ(sshbuf_put_u32(b, 1), 0);
+		ASSERT_INT_EQ(sshbuf_put_u8(b, 0), 0);
+		ASSERT_INT_EQ(sshkey_verify(k3, sshbuf_ptr(b),
+		    sshbuf_len(b), msg, sizeof(msg) - 1, NULL, 0,
+		    NULL), SSH_ERR_UNEXPECTED_TRAILING_DATA);
+
+		sshbuf_reset(b);
+		ASSERT_INT_EQ(sshbuf_put_cstring(b,
+		    mldsa_sk_cases[i].ssh_name), 0);
+		ASSERT_INT_EQ(sshbuf_put_string(b, zeros,
+		    mldsa_sk_cases[i].siglen), 0);
+		ASSERT_INT_EQ(sshbuf_put_u8(b, 1), 0);
+		ASSERT_INT_EQ(sshbuf_put_u32(b, 1), 0);
+		ASSERT_INT_EQ(sshkey_verify(k3, sshbuf_ptr(b),
+		    sshbuf_len(b), msg, sizeof(msg) - 1, NULL, 0,
+		    NULL), SSH_ERR_SIGNATURE_INVALID);
+
+		sshbuf_free(b);
+		b = NULL;
+		sshkey_free(k1);
+		sshkey_free(k2);
+		sshkey_free(k3);
+		k1 = k2 = k3 = NULL;
+		TEST_DONE();
+	}
+#endif /* ENABLE_SK && USE_MLDSA */
 }
 
 void

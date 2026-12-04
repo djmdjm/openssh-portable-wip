@@ -11,7 +11,7 @@ SSHREL=../../../../../usr.bin/ssh
 
 SRCS=sk-dummy.c fatal.c
 # From usr.bin/ssh
-SRCS+=ed25519-openssl.c
+SRCS+=ed25519-openssl.c libcrux-mlkem-mldsa.c
 #SRCS+=ed25519.c
 OPENSSL?=	yes
 

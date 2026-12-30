@@ -164,7 +164,7 @@ do_kex_with_key(char *kex, char *cipher, char *mac,
 	server2->kex->kex[KEX_DH_GEX_SHA1] = kexgex_server;
 	server2->kex->kex[KEX_DH_GEX_SHA256] = kexgex_server;
 	server2->kex->kex[KEX_ECDH_SHA2] = kex_gen_server;
-	server2->kex->kex[KEX_KEM_MLKEM768ECDH_SHA256] = kex_gen_server;
+	server2->kex->kex[KEX_KEM_MLKEM_ECDH_SHA2] = kex_gen_server;
 #endif /* WITH_OPENSSL */
 	server2->kex->kex[KEX_C25519_SHA256] = kex_gen_server;
 	server2->kex->kex[KEX_KEM_SNTRUP761X25519_SHA512] = kex_gen_server;
@@ -287,7 +287,7 @@ do_kem_client_key_checks(void)
 	TEST_DONE();
 #endif /* USE_MLKEM768X25519 */
 
-#if defined(WITH_OPENSSL) && defined(USE_MLKEM768X25519)
+#if defined(WITH_OPENSSL) && defined(USE_MLKEM)
 	TEST_START("kem_client_key mlkem768ecdh");
 	blob = sshbuf_new();
 	ASSERT_PTR_NE(blob, NULL);
@@ -296,24 +296,54 @@ do_kem_client_key_checks(void)
 	kex = kex_new();
 	ASSERT_PTR_NE(kex, NULL);
 	kex->ec_nid = NID_X9_62_prime256v1;
-	ASSERT_INT_EQ(kex_kem_mlkem768ecdh_dec(kex, blob, &secret),
+	kex->name = strdup(KEX_MLKEM768NISTP256_SHA256);
+	ASSERT_PTR_NE(kex->name, NULL);
+	ASSERT_INT_EQ(kex_kem_mlkem_ecdh_dec(kex, blob, &secret),
 	    SSH_ERR_INTERNAL_ERROR);
 	ASSERT_PTR_EQ(secret, NULL);
 	kex->kem_client_key = calloc(1, 16);
 	ASSERT_PTR_NE(kex->kem_client_key, NULL);
 	kex->kem_client_key_len = 16;
-	ASSERT_INT_EQ(kex_kem_mlkem768ecdh_dec(kex, blob, &secret),
+	ASSERT_INT_EQ(kex_kem_mlkem_ecdh_dec(kex, blob, &secret),
 	    SSH_ERR_INTERNAL_ERROR);
 	ASSERT_PTR_EQ(secret, NULL);
 	ASSERT_PTR_EQ(kex->kem_client_key, NULL);
 	ASSERT_SIZE_T_EQ(kex->kem_client_key_len, 0);
-	ASSERT_INT_EQ(kex_kem_mlkem768ecdh_keypair(kex), 0);
+	ASSERT_INT_EQ(kex_kem_mlkem_ecdh_keypair(kex), 0);
 	ASSERT_PTR_NE(kex->kem_client_key, NULL);
 	ASSERT_SIZE_T_EQ(kex->kem_client_key_len, MLKEM768_SECRETKEYBYTES);
 	kex_free(kex);
 	sshbuf_free(blob);
 	TEST_DONE();
-#endif /* WITH_OPENSSL && USE_MLKEM768X25519 */
+
+	TEST_START("kem_client_key mlkem1024ecdh");
+	blob = sshbuf_new();
+	ASSERT_PTR_NE(blob, NULL);
+	ASSERT_INT_EQ(sshbuf_put(blob, zeros,
+	    MLKEM1024_CIPHERTEXTBYTES + 97), 0);
+	kex = kex_new();
+	ASSERT_PTR_NE(kex, NULL);
+	kex->ec_nid = NID_secp384r1;
+	kex->name = strdup(KEX_MLKEM1024NISTP384_SHA384);
+	ASSERT_PTR_NE(kex->name, NULL);
+	ASSERT_INT_EQ(kex_kem_mlkem_ecdh_dec(kex, blob, &secret),
+	    SSH_ERR_INTERNAL_ERROR);
+	ASSERT_PTR_EQ(secret, NULL);
+	kex->kem_client_key = calloc(1, 16);
+	ASSERT_PTR_NE(kex->kem_client_key, NULL);
+	kex->kem_client_key_len = 16;
+	ASSERT_INT_EQ(kex_kem_mlkem_ecdh_dec(kex, blob, &secret),
+	    SSH_ERR_INTERNAL_ERROR);
+	ASSERT_PTR_EQ(secret, NULL);
+	ASSERT_PTR_EQ(kex->kem_client_key, NULL);
+	ASSERT_SIZE_T_EQ(kex->kem_client_key_len, 0);
+	ASSERT_INT_EQ(kex_kem_mlkem_ecdh_keypair(kex), 0);
+	ASSERT_PTR_NE(kex->kem_client_key, NULL);
+	ASSERT_SIZE_T_EQ(kex->kem_client_key_len, MLKEM1024_SECRETKEYBYTES);
+	kex_free(kex);
+	sshbuf_free(blob);
+	TEST_DONE();
+#endif /* WITH_OPENSSL && USE_MLKEM */
 }
 
 void
@@ -335,8 +365,11 @@ kex_tests(void)
 	}
 # ifdef USE_MLKEM768X25519
 	do_kex("mlkem768x25519-sha256");
-	do_kex("mlkem768nistp256-sha256");
 # endif /* USE_MLKEM768X25519 */
+# ifdef USE_MLKEM
+	do_kex("mlkem768nistp256-sha256");
+	do_kex("mlkem1024nistp384-sha384");
+# endif /* USE_MLKEM */
 # ifdef USE_SNTRUP761X25519
 	do_kex("sntrup761x25519-sha512");
 # endif /* USE_SNTRUP761X25519 */

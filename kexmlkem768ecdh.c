@@ -42,8 +42,140 @@
 #include "ssherr.h"
 
 #ifdef WITH_OPENSSL
+#ifdef USE_MLKEM
+
+static int
+kex_kem_mlkem_ecdh_kem_type(const struct kex *kex)
+{
+	if (kex == NULL || kex->name == NULL)
+		return 0;
+	switch (kex->ec_nid) {
+	case NID_X9_62_prime256v1:
+		if (strcmp(kex->name, KEX_MLKEM768NISTP256_SHA256) == 0)
+			return 768;
+		break;
+	case NID_secp384r1:
+		if (strcmp(kex->name, KEX_MLKEM1024NISTP384_SHA384) == 0)
+			return 1024;
+		break;
+	}
+	return 0;
+}
+
+static size_t
+mlkem_pk_len(int kem)
+{
+	switch (kem) {
+	case 768:
+		return MLKEM768_PUBLICKEYBYTES;
+	case 1024:
+		return MLKEM1024_PUBLICKEYBYTES;
+	}
+	return 0;
+}
+
+static size_t
+mlkem_sk_len(int kem)
+{
+	switch (kem) {
+	case 768:
+		return MLKEM768_SECRETKEYBYTES;
+	case 1024:
+		return MLKEM1024_SECRETKEYBYTES;
+	}
+	return 0;
+}
+
+static size_t
+mlkem_ct_len(int kem)
+{
+	switch (kem) {
+	case 768:
+		return MLKEM768_CIPHERTEXTBYTES;
+	case 1024:
+		return MLKEM1024_CIPHERTEXTBYTES;
+	}
+	return 0;
+}
+
+static size_t
+mlkem_out_len(int kem)
+{
+	switch (kem) {
+	case 768:
+		return MLKEM768_BYTES;
+	case 1024:
+		return MLKEM1024_BYTES;
+	}
+	return 0;
+}
+
+static int
+mlkem_keypair(int kem, u_char *pk, size_t pk_len, u_char *sk, size_t sk_len)
+{
+	if (pk_len == 0 || pk_len != mlkem_pk_len(kem) ||
+	    sk_len == 0 || sk_len != mlkem_sk_len(kem))
+		return SSH_ERR_INTERNAL_ERROR;
+	switch (kem) {
+	case 768:
+		if (crypto_kem_mlkem768_keypair(pk, sk) != 0)
+			return SSH_ERR_INTERNAL_ERROR;
+		return 0;
+	case 1024:
+		if (crypto_kem_mlkem1024_keypair(pk, sk) != 0)
+			return SSH_ERR_INTERNAL_ERROR;
+		return 0;
+	default:
+		return SSH_ERR_INTERNAL_ERROR;
+	}
+}
+
+static int
+mlkem_enc(int kem, u_char *ct, size_t ct_len, u_char *out, size_t out_len,
+    const u_char *pk, size_t pk_len)
+{
+	if (ct_len == 0 || ct_len != mlkem_ct_len(kem) ||
+	    out_len == 0 || out_len != mlkem_out_len(kem) ||
+	    pk_len == 0 || pk_len != mlkem_pk_len(kem))
+		return SSH_ERR_INTERNAL_ERROR;
+	switch (kem) {
+	case 768:
+		if (crypto_kem_mlkem768_enc(ct, out, pk) != 0)
+			return SSH_ERR_INVALID_FORMAT;
+		return 0;
+	case 1024:
+		if (crypto_kem_mlkem1024_enc(ct, out, pk) != 0)
+			return SSH_ERR_INVALID_FORMAT;
+		return 0;
+	default:
+		return SSH_ERR_INTERNAL_ERROR;
+	}
+}
+
+static int
+mlkem_dec(int kem, u_char *out, size_t out_len, const u_char *ct, size_t ct_len,
+    const u_char *sk, size_t sk_len)
+{
+	if (ct_len == 0 || ct_len != mlkem_ct_len(kem) ||
+	    out_len == 0 || out_len != mlkem_out_len(kem) ||
+	    sk_len == 0 || sk_len != mlkem_sk_len(kem))
+		return SSH_ERR_INTERNAL_ERROR;
+	switch (kem) {
+	case 768:
+		if (crypto_kem_mlkem768_dec(out, ct, sk) != 0)
+			return SSH_ERR_INTERNAL_ERROR;
+		return 0;
+	case 1024:
+		if (crypto_kem_mlkem1024_dec(out, ct, sk) != 0)
+			return SSH_ERR_INTERNAL_ERROR;
+		return 0;
+	default:
+		return SSH_ERR_INTERNAL_ERROR;
+	}
+}
+
 int
-kex_kem_mlkem768ecdh_keypair(struct kex *kex)
+kex_kem_mlkem_ecdh_keypair(struct kex *kex)
 {
 	struct sshbuf *buf = NULL;
 	struct sshbuf *ec_blob = NULL;
@@ -51,28 +183,28 @@ kex_kem_mlkem768ecdh_keypair(struct kex *kex)
 	const EC_GROUP *group;
 	const EC_POINT *public_key;
 	u_char *cp = NULL, *kem_key = NULL;
-	size_t need;
-	int r = SSH_ERR_INTERNAL_ERROR;
+	size_t pk_len = 0, sk_len = 0;
+	int kem_type, r = SSH_ERR_INTERNAL_ERROR;
 
 	freezero(kex->kem_client_key, kex->kem_client_key_len);
 	kex->kem_client_key = NULL;
 	kex->kem_client_key_len = 0;
 
+	if ((kem_type = kex_kem_mlkem_ecdh_kem_type(kex)) == 0 ||
+	    (pk_len = mlkem_pk_len(kem_type)) == 0 ||
+	    (sk_len = mlkem_sk_len(kem_type)) == 0)
+		goto out;
 	if ((buf = sshbuf_new()) == NULL ||
-	    (kem_key = calloc(1, MLKEM768_SECRETKEYBYTES)) == NULL) {
+	    (kem_key = calloc(1, sk_len)) == NULL) {
 		r = SSH_ERR_ALLOC_FAIL;
 		goto out;
 	}
-	need = MLKEM768_PUBLICKEYBYTES;
-	if ((r = sshbuf_reserve(buf, need, &cp)) != 0)
+	if ((r = sshbuf_reserve(buf, pk_len, &cp)) != 0)
 		goto out;
-	if (crypto_kem_mlkem768_keypair(cp, kem_key) != 0) {
-		r = SSH_ERR_INTERNAL_ERROR;
+	if ((r = mlkem_keypair(kem_type, cp, pk_len, kem_key, sk_len)) != 0)
 		goto out;
-	}
 #ifdef DEBUG_KEXECDH
-	dump_digest("client public key mlkem768:", cp,
-	    MLKEM768_PUBLICKEYBYTES);
+	dump_digest("client public key mlkem:", cp, pk_len);
 #endif
 	if ((client_key = EC_KEY_new_by_curve_name(kex->ec_nid)) == NULL) {
 		r = SSH_ERR_ALLOC_FAIL;
@@ -105,10 +237,10 @@ kex_kem_mlkem768ecdh_keypair(struct kex *kex)
 	kex->client_pub = buf;
 	buf = NULL;
 	kex->kem_client_key = kem_key;
-	kex->kem_client_key_len = MLKEM768_SECRETKEYBYTES;
+	kex->kem_client_key_len = sk_len;
 	kem_key = NULL;
  out:
-	freezero(kem_key, MLKEM768_SECRETKEYBYTES);
+	freezero(kem_key, sk_len);
 	sshbuf_free(buf);
 	sshbuf_free(ec_blob);
 	EC_KEY_free(client_key);
@@ -116,7 +248,7 @@ kex_kem_mlkem768ecdh_keypair(struct kex *kex)
 }
 
 int
-kex_kem_mlkem768ecdh_enc(struct kex *kex,
+kex_kem_mlkem_ecdh_enc(struct kex *kex,
    const struct sshbuf *client_blob, struct sshbuf **server_blobp,
    struct sshbuf **shared_secretp)
 {
@@ -130,24 +262,34 @@ kex_kem_mlkem768ecdh_enc(struct kex *kex,
 	struct sshbuf *buf = NULL;
 	const u_char *client_pub;
 	u_char hash[SSH_DIGEST_MAX_LENGTH];
-	u_char ct[MLKEM768_CIPHERTEXTBYTES];
-	u_char shared_secret[MLKEM768_BYTES];
-	size_t need;
-	int r = SSH_ERR_INTERNAL_ERROR;
+	u_char *ct = NULL;
+	u_char *shared_secret = NULL;
+	size_t pk_len = 0, ct_len = 0, out_len = 0;
+	int kem_type, r = SSH_ERR_INTERNAL_ERROR;
 
 	*server_blobp = NULL;
 	*shared_secretp = NULL;
 
+	if ((kem_type = kex_kem_mlkem_ecdh_kem_type(kex)) == 0 ||
+	    (pk_len = mlkem_pk_len(kem_type)) == 0 ||
+	    (ct_len = mlkem_ct_len(kem_type)) == 0 ||
+	    (out_len = mlkem_out_len(kem_type)) == 0)
+		goto out;
+
+	if ((ct = calloc(1, ct_len)) == NULL ||
+	    (shared_secret = calloc(1, out_len)) == NULL) {
+		r = SSH_ERR_ALLOC_FAIL;
+		goto out;
+	}
+
 	/* client_blob contains both KEM and ECDH client pubkeys */
-	need = MLKEM768_PUBLICKEYBYTES;
-	if (sshbuf_len(client_blob) <= need) {
+	if (sshbuf_len(client_blob) <= pk_len) {
 		r = SSH_ERR_SIGNATURE_INVALID;
 		goto out;
 	}
 	client_pub = sshbuf_ptr(client_blob);
 #ifdef DEBUG_KEXECDH
-	dump_digest("client public key mlkem768:", client_pub,
-	    MLKEM768_PUBLICKEYBYTES);
+	dump_digest("client public key mlkem:", client_pub, pk_len);
 #endif
 
 	/* allocate buffer for concatenation of KEM key and ECDH shared key */
@@ -162,17 +304,17 @@ kex_kem_mlkem768ecdh_enc(struct kex *kex,
 		goto out;
 	}
 	/* generate and encrypt KEM key with client key */
-	if (crypto_kem_mlkem768_enc(ct, shared_secret, client_pub) != 0) {
-		r = SSH_ERR_INTERNAL_ERROR;
-		goto out;
-	}
-	if ((r = sshbuf_put(buf, shared_secret, sizeof(shared_secret))) != 0 ||
-	    (r = sshbuf_put(server_blob, ct, sizeof(ct))) != 0)
+	if ((r = mlkem_enc(kem_type, ct, ct_len, shared_secret, out_len,
+	    client_pub, pk_len)) != 0)
 		goto out;
 
-	client_pub += MLKEM768_PUBLICKEYBYTES;
-	if ((ec_pub = sshbuf_from(client_pub, sshbuf_len(client_blob) -
-	    MLKEM768_PUBLICKEYBYTES)) == NULL) {
+	if ((r = sshbuf_put(buf, shared_secret, out_len)) != 0 ||
+	    (r = sshbuf_put(server_blob, ct, ct_len)) != 0)
+		goto out;
+
+	client_pub += pk_len;
+	if ((ec_pub = sshbuf_from(client_pub,
+	    sshbuf_len(client_blob) - pk_len)) == NULL) {
 		r = SSH_ERR_ALLOC_FAIL;
 		goto out;
 	}
@@ -210,8 +352,8 @@ kex_kem_mlkem768ecdh_enc(struct kex *kex,
 	if ((r = ssh_digest_buffer(kex->hash_alg, buf, hash, sizeof(hash))) != 0)
 		goto out;
 #ifdef DEBUG_KEXECDH
-	dump_digest("server cipher text:", ct, sizeof(ct));
-	dump_digest("server kem key:", shared_secret, sizeof(shared_secret));
+	dump_digest("server cipher text:", ct, ct_len);
+	dump_digest("server kem key:", shared_secret, out_len);
 	dump_digest("concatenation of KEM key and ECDH shared key:",
 	    sshbuf_ptr(buf), sshbuf_len(buf));
 #endif
@@ -231,7 +373,8 @@ kex_kem_mlkem768ecdh_enc(struct kex *kex,
 	buf = NULL;
  out:
 	explicit_bzero(hash, sizeof(hash));
-	explicit_bzero(shared_secret, sizeof(shared_secret));
+	freezero(shared_secret, out_len);
+	freezero(ct, ct_len);
 	EC_KEY_free(server_key);
 	sshbuf_free(ec_pub);
 	sshbuf_free(ec_blob);
@@ -242,51 +385,58 @@ kex_kem_mlkem768ecdh_enc(struct kex *kex,
 }
 
 int
-kex_kem_mlkem768ecdh_dec(struct kex *kex,
+kex_kem_mlkem_ecdh_dec(struct kex *kex,
     const struct sshbuf *server_blob, struct sshbuf **shared_secretp)
 {
 	struct sshbuf *buf = NULL;
 	struct sshbuf *ec_pub = NULL;
 	struct sshbuf *ec_shared = NULL;
-	u_char shared_secret[MLKEM768_BYTES];
+	u_char *shared_secret = NULL;
 	const u_char *ciphertext, *server_pub;
 	u_char hash[SSH_DIGEST_MAX_LENGTH];
-	size_t need;
-	int r;
+	size_t sk_len = 0, ct_len = 0, out_len = 0;
+	int kem_type, r = SSH_ERR_INTERNAL_ERROR;
 
 	*shared_secretp = NULL;
 
+	if ((kem_type = kex_kem_mlkem_ecdh_kem_type(kex)) == 0 ||
+	    (ct_len = mlkem_ct_len(kem_type)) == 0 ||
+	    (out_len = mlkem_out_len(kem_type)) == 0 ||
+	    (sk_len = mlkem_sk_len(kem_type)) == 0)
+		goto out;
+
 	if (kex->kem_client_key == NULL ||
-	    kex->kem_client_key_len != MLKEM768_SECRETKEYBYTES) {
+	    kex->kem_client_key_len != sk_len) {
 		r = SSH_ERR_INTERNAL_ERROR;
 		goto out;
 	}
 
-	need = MLKEM768_CIPHERTEXTBYTES;
-	if (sshbuf_len(server_blob) <= need) {
+	if (sshbuf_len(server_blob) <= ct_len) {
 		r = SSH_ERR_SIGNATURE_INVALID;
 		goto out;
 	}
 	ciphertext = sshbuf_ptr(server_blob);
-	server_pub = ciphertext + MLKEM768_CIPHERTEXTBYTES;
+	server_pub = ciphertext + ct_len;
 #ifdef DEBUG_KEXECDH
-	dump_digest("server cipher text (dec):", ciphertext,
-	    MLKEM768_CIPHERTEXTBYTES);
+	dump_digest("server cipher text (dec):", ciphertext, ct_len);
 #endif
 	/* hash concatenation of KEM key and ECDH shared key */
 	if ((buf = sshbuf_new()) == NULL) {
 		r = SSH_ERR_ALLOC_FAIL;
 		goto out;
 	}
-	if (crypto_kem_mlkem768_dec(shared_secret, ciphertext,
-	    kex->kem_client_key) != 0) {
-		r = SSH_ERR_INTERNAL_ERROR;
+	if ((shared_secret = calloc(1, out_len)) == NULL) {
+		r = SSH_ERR_ALLOC_FAIL;
 		goto out;
 	}
-	if ((r = sshbuf_put(buf, shared_secret, sizeof(shared_secret))) != 0)
+	if ((r = mlkem_dec(kem_type, shared_secret, out_len,
+	    ciphertext, ct_len, kex->kem_client_key, sk_len)) != 0)
 		goto out;
-	if ((ec_pub = sshbuf_from(server_pub, sshbuf_len(server_blob) - need))
-	    == NULL) {
+
+	if ((r = sshbuf_put(buf, shared_secret, out_len)) != 0)
+		goto out;
+	if ((ec_pub = sshbuf_from(server_pub,
+	    sshbuf_len(server_blob) - ct_len)) == NULL) {
 		r = SSH_ERR_ALLOC_FAIL;
 		goto out;
 	}
@@ -298,7 +448,7 @@ kex_kem_mlkem768ecdh_dec(struct kex *kex,
 	    hash, sizeof(hash))) != 0)
 		goto out;
 #ifdef DEBUG_KEXECDH
-	dump_digest("client kem key:", shared_secret, sizeof(shared_secret));
+	dump_digest("client kem key:", shared_secret, out_len);
 	dump_digest("concatenation of KEM key and ECDH shared key:",
 	    sshbuf_ptr(buf), sshbuf_len(buf));
 #endif
@@ -315,7 +465,7 @@ kex_kem_mlkem768ecdh_dec(struct kex *kex,
 	buf = NULL;
  out:
 	explicit_bzero(hash, sizeof(hash));
-	explicit_bzero(shared_secret, sizeof(shared_secret));
+	freezero(shared_secret, out_len);
 	EC_KEY_free(kex->ec_client_key);
 	kex->ec_client_key = NULL;
 	freezero(kex->kem_client_key, kex->kem_client_key_len);
@@ -326,4 +476,26 @@ kex_kem_mlkem768ecdh_dec(struct kex *kex,
 	sshbuf_free(buf);
 	return r;
 }
+#else /* USE_MLKEM */
+int
+kex_kem_mlkem_ecdh_keypair(struct kex *kex)
+{
+	return SSH_ERR_SIGN_ALG_UNSUPPORTED;
+}
+
+int
+kex_kem_mlkem_ecdh_enc(struct kex *kex,
+    const struct sshbuf *client_blob, struct sshbuf **server_blobp,
+    struct sshbuf **shared_secretp)
+{
+	return SSH_ERR_SIGN_ALG_UNSUPPORTED;
+}
+
+int
+kex_kem_mlkem_ecdh_dec(struct kex *kex,
+    const struct sshbuf *server_blob, struct sshbuf **shared_secretp)
+{
+	return SSH_ERR_SIGN_ALG_UNSUPPORTED;
+}
+#endif /* USE_MLKEM */
 #endif	/* WITH_OPENSSL */

@@ -789,7 +789,8 @@ kex_free(struct kex *kex)
 	free(kex->hostkey_alg);
 	free(kex->name);
 	free(kex->server_sig_algs);
-	free(kex);
+	freezero(kex->kem_client_key, kex->kem_client_key_len);
+	freezero(kex, sizeof(*kex));
 }
 
 int

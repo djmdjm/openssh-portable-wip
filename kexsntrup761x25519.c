@@ -30,6 +30,7 @@
 #include <sys/types.h>
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <signal.h>
 
@@ -47,16 +48,24 @@ int
 kex_kem_sntrup761x25519_keypair(struct kex *kex)
 {
 	struct sshbuf *buf = NULL;
-	u_char *cp = NULL;
+	u_char *cp = NULL, *kem_key = NULL;
 	size_t need;
-	int r;
+	int r = SSH_ERR_INTERNAL_ERROR;
 
-	if ((buf = sshbuf_new()) == NULL)
-		return SSH_ERR_ALLOC_FAIL;
+	freezero(kex->kem_client_key, kex->kem_client_key_len);
+	kex->kem_client_key = NULL;
+	kex->kem_client_key_len = 0;
+
+	if ((buf = sshbuf_new()) == NULL ||
+	    (kem_key = calloc(1, crypto_kem_sntrup761_SECRETKEYBYTES)) ==
+	    NULL) {
+		r = SSH_ERR_ALLOC_FAIL;
+		goto out;
+	}
 	need = crypto_kem_sntrup761_PUBLICKEYBYTES + CURVE25519_SIZE;
 	if ((r = sshbuf_reserve(buf, need, &cp)) != 0)
 		goto out;
-	crypto_kem_sntrup761_keypair(cp, kex->sntrup761_client_key);
+	crypto_kem_sntrup761_keypair(cp, kem_key);
 #ifdef DEBUG_KEXECDH
 	dump_digest("client public key sntrup761:", cp,
 	    crypto_kem_sntrup761_PUBLICKEYBYTES);
@@ -68,7 +77,12 @@ kex_kem_sntrup761x25519_keypair(struct kex *kex)
 #endif
 	kex->client_pub = buf;
 	buf = NULL;
+	kex->kem_client_key = kem_key;
+	kex->kem_client_key_len = crypto_kem_sntrup761_SECRETKEYBYTES;
+	kem_key = NULL;
+	r = 0;
  out:
+	freezero(kem_key, crypto_kem_sntrup761_SECRETKEYBYTES);
 	sshbuf_free(buf);
 	return r;
 }
@@ -173,6 +187,12 @@ kex_kem_sntrup761x25519_dec(struct kex *kex,
 
 	*shared_secretp = NULL;
 
+	if (kex->kem_client_key == NULL ||
+	    kex->kem_client_key_len != crypto_kem_sntrup761_SECRETKEYBYTES) {
+		r = SSH_ERR_INTERNAL_ERROR;
+		goto out;
+	}
+
 	need = crypto_kem_sntrup761_CIPHERTEXTBYTES + CURVE25519_SIZE;
 	if (sshbuf_len(server_blob) != need) {
 		r = SSH_ERR_SIGNATURE_INVALID;
@@ -194,7 +214,7 @@ kex_kem_sntrup761x25519_dec(struct kex *kex,
 	    &kem_key)) != 0)
 		goto out;
 	decoded = crypto_kem_sntrup761_dec(kem_key, ciphertext,
-	    kex->sntrup761_client_key);
+	    kex->kem_client_key);
 	if ((r = kexc25519_shared_key_ext(kex->c25519_client_key, server_pub,
 	    buf, 1)) < 0)
 		goto out;
@@ -220,6 +240,9 @@ kex_kem_sntrup761x25519_dec(struct kex *kex,
 	buf = NULL;
  out:
 	explicit_bzero(hash, sizeof(hash));
+	freezero(kex->kem_client_key, kex->kem_client_key_len);
+	kex->kem_client_key = NULL;
+	kex->kem_client_key_len = 0;
 	sshbuf_free(buf);
 	return r;
 }

@@ -29,6 +29,7 @@
 
 #include <stdio.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <stdbool.h>
 #include <string.h>
 #include <signal.h>
@@ -49,16 +50,23 @@ kex_kem_mlkem768ecdh_keypair(struct kex *kex)
 	EC_KEY *client_key = NULL;
 	const EC_GROUP *group;
 	const EC_POINT *public_key;
-	u_char *cp = NULL;
+	u_char *cp = NULL, *kem_key = NULL;
 	size_t need;
 	int r = SSH_ERR_INTERNAL_ERROR;
 
-	if ((buf = sshbuf_new()) == NULL)
-		return SSH_ERR_ALLOC_FAIL;
+	freezero(kex->kem_client_key, kex->kem_client_key_len);
+	kex->kem_client_key = NULL;
+	kex->kem_client_key_len = 0;
+
+	if ((buf = sshbuf_new()) == NULL ||
+	    (kem_key = calloc(1, MLKEM768_SECRETKEYBYTES)) == NULL) {
+		r = SSH_ERR_ALLOC_FAIL;
+		goto out;
+	}
 	need = MLKEM768_PUBLICKEYBYTES;
 	if ((r = sshbuf_reserve(buf, need, &cp)) != 0)
 		goto out;
-	if (crypto_kem_mlkem768_keypair(cp, kex->mlkem768_client_key) != 0) {
+	if (crypto_kem_mlkem768_keypair(cp, kem_key) != 0) {
 		r = SSH_ERR_INTERNAL_ERROR;
 		goto out;
 	}
@@ -96,7 +104,11 @@ kex_kem_mlkem768ecdh_keypair(struct kex *kex)
 	client_key = NULL;	/* owned by the kex */
 	kex->client_pub = buf;
 	buf = NULL;
+	kex->kem_client_key = kem_key;
+	kex->kem_client_key_len = MLKEM768_SECRETKEYBYTES;
+	kem_key = NULL;
  out:
+	freezero(kem_key, MLKEM768_SECRETKEYBYTES);
 	sshbuf_free(buf);
 	sshbuf_free(ec_blob);
 	EC_KEY_free(client_key);
@@ -244,6 +256,12 @@ kex_kem_mlkem768ecdh_dec(struct kex *kex,
 
 	*shared_secretp = NULL;
 
+	if (kex->kem_client_key == NULL ||
+	    kex->kem_client_key_len != MLKEM768_SECRETKEYBYTES) {
+		r = SSH_ERR_INTERNAL_ERROR;
+		goto out;
+	}
+
 	need = MLKEM768_CIPHERTEXTBYTES;
 	if (sshbuf_len(server_blob) <= need) {
 		r = SSH_ERR_SIGNATURE_INVALID;
@@ -261,7 +279,7 @@ kex_kem_mlkem768ecdh_dec(struct kex *kex,
 		goto out;
 	}
 	if (crypto_kem_mlkem768_dec(shared_secret, ciphertext,
-	    kex->mlkem768_client_key) != 0) {
+	    kex->kem_client_key) != 0) {
 		r = SSH_ERR_INTERNAL_ERROR;
 		goto out;
 	}
@@ -300,6 +318,9 @@ kex_kem_mlkem768ecdh_dec(struct kex *kex,
 	explicit_bzero(shared_secret, sizeof(shared_secret));
 	EC_KEY_free(kex->ec_client_key);
 	kex->ec_client_key = NULL;
+	freezero(kex->kem_client_key, kex->kem_client_key_len);
+	kex->kem_client_key = NULL;
+	kex->kem_client_key_len = 0;
 	sshbuf_free(ec_pub);
 	sshbuf_free(ec_shared);
 	sshbuf_free(buf);

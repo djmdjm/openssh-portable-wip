@@ -29,6 +29,7 @@
 
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <signal.h>
 
@@ -140,8 +141,14 @@ kex_gen_client(struct ssh *ssh)
 		return r;
 	if ((r = sshpkt_start(ssh, SSH2_MSG_KEX_ECDH_INIT)) != 0 ||
 	    (r = sshpkt_put_stringb(ssh, kex->client_pub)) != 0 ||
-	    (r = sshpkt_send(ssh)) != 0)
+	    (r = sshpkt_send(ssh)) != 0) {
+		freezero(kex->kem_client_key, kex->kem_client_key_len);
+		kex->kem_client_key = NULL;
+		kex->kem_client_key_len = 0;
+		sshbuf_free(kex->client_pub);
+		kex->client_pub = NULL;
 		return r;
+	}
 	debug("expecting SSH2_MSG_KEX_ECDH_REPLY");
 	ssh_dispatch_set(ssh, SSH2_MSG_KEX_ECDH_REPLY, &input_kex_gen_reply);
 	return 0;
@@ -262,10 +269,9 @@ input_kex_gen_reply(int type, uint32_t seq, struct ssh *ssh)
 out:
 	explicit_bzero(hash, sizeof(hash));
 	explicit_bzero(kex->c25519_client_key, sizeof(kex->c25519_client_key));
-	explicit_bzero(kex->sntrup761_client_key,
-	    sizeof(kex->sntrup761_client_key));
-	explicit_bzero(kex->mlkem768_client_key,
-	    sizeof(kex->mlkem768_client_key));
+	freezero(kex->kem_client_key, kex->kem_client_key_len);
+	kex->kem_client_key = NULL;
+	kex->kem_client_key_len = 0;
 	sshbuf_free(server_host_key_blob);
 	free(signature);
 	sshbuf_free(tmp);

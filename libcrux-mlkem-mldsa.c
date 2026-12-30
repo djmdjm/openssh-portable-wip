@@ -120,6 +120,100 @@ crypto_kem_mlkem768_dec(uint8_t shared_secret[crypto_kem_mlkem768_BYTES],
 	return 0;
 }
 
+/* ML-KEM 1024 */
+
+int
+crypto_kem_mlkem1024_keypair(uint8_t pk[crypto_kem_mlkem1024_PUBLICKEYBYTES],
+    uint8_t sk[crypto_kem_mlkem1024_SECRETKEYBYTES])
+{
+	uint8_t rnd[crypto_kem_mlkem1024_KEYPAIRSEEDBYTES];
+	int r;
+
+	arc4random_buf(rnd, sizeof(rnd));
+	r = crypto_kem_mlkem1024_keypair_seeded(pk, sk, rnd);
+	explicit_bzero(rnd, sizeof(rnd));
+	return r;
+}
+
+int
+crypto_kem_mlkem1024_keypair_seeded(
+    uint8_t pk[crypto_kem_mlkem1024_PUBLICKEYBYTES],
+    uint8_t sk[crypto_kem_mlkem1024_SECRETKEYBYTES],
+    const uint8_t seed[crypto_kem_mlkem1024_KEYPAIRSEEDBYTES])
+{
+	libcrux_mlkem1024_keypair keypair;
+	libcrux_mlkem1024_keypair_rnd rnd;
+
+	memcpy(rnd.data, seed, sizeof(rnd.data));
+	keypair = libcrux_ml_kem_mlkem1024_portable_generate_key_pair(rnd);
+	memcpy(pk, keypair.pk.data, crypto_kem_mlkem1024_PUBLICKEYBYTES);
+	memcpy(sk, keypair.sk.data, crypto_kem_mlkem1024_SECRETKEYBYTES);
+
+	explicit_bzero(&keypair, sizeof(keypair));
+	explicit_bzero(&rnd, sizeof(rnd));
+	return 0;
+}
+
+int
+crypto_kem_mlkem1024_enc(uint8_t ct[crypto_kem_mlkem1024_CIPHERTEXTBYTES],
+    uint8_t shared_secret[crypto_kem_mlkem1024_BYTES],
+    const uint8_t pk[crypto_kem_mlkem1024_PUBLICKEYBYTES])
+{
+	uint8_t rnd[crypto_kem_mlkem1024_ENCSEEDBYTES];
+	int r;
+
+	arc4random_buf(rnd, sizeof(rnd));
+	r = crypto_kem_mlkem1024_enc_seeded(ct, shared_secret, pk, rnd);
+	explicit_bzero(rnd, sizeof(rnd));
+	return r;
+}
+
+int
+crypto_kem_mlkem1024_enc_seeded(
+    uint8_t ct[crypto_kem_mlkem1024_CIPHERTEXTBYTES],
+    uint8_t shared_secret[crypto_kem_mlkem1024_BYTES],
+    const uint8_t pk[crypto_kem_mlkem1024_PUBLICKEYBYTES],
+    const uint8_t seed[crypto_kem_mlkem1024_ENCSEEDBYTES])
+{
+	libcrux_mlkem1024_enc_result enc;
+	libcrux_mlkem1024_pk pk_internal;
+	libcrux_mlkem1024_enc_rnd rnd;
+
+	memcpy(pk_internal.data, pk, crypto_kem_mlkem1024_PUBLICKEYBYTES);
+	if (!libcrux_ml_kem_mlkem1024_portable_validate_public_key(
+	    &pk_internal))
+		return -1;
+	memcpy(rnd.data, seed, sizeof(rnd.data));
+	enc = libcrux_ml_kem_mlkem1024_portable_encapsulate(&pk_internal, rnd);
+	memcpy(ct, enc.fst.data, crypto_kem_mlkem1024_CIPHERTEXTBYTES);
+	memcpy(shared_secret, enc.snd.data, crypto_kem_mlkem1024_BYTES);
+
+	explicit_bzero(&enc, sizeof(enc));
+	explicit_bzero(&rnd, sizeof(rnd));
+	return 0;
+}
+
+int
+crypto_kem_mlkem1024_dec(uint8_t shared_secret[crypto_kem_mlkem1024_BYTES],
+    const uint8_t ct[crypto_kem_mlkem1024_CIPHERTEXTBYTES],
+    const uint8_t sk[crypto_kem_mlkem1024_SECRETKEYBYTES])
+{
+	libcrux_mlkem1024_sk sk_internal;
+	libcrux_mlkem1024_ciphertext ct_internal;
+	libcrux_mlkem1024_dec_result shared_secret_internal;
+
+	memcpy(sk_internal.data, sk, crypto_kem_mlkem1024_SECRETKEYBYTES);
+	memcpy(ct_internal.data, ct, crypto_kem_mlkem1024_CIPHERTEXTBYTES);
+	shared_secret_internal = libcrux_ml_kem_mlkem1024_portable_decapsulate(
+	    &sk_internal, &ct_internal);
+	memcpy(shared_secret, shared_secret_internal.data,
+	    crypto_kem_mlkem1024_BYTES);
+
+	explicit_bzero(&sk_internal, sizeof(sk_internal));
+	explicit_bzero(&shared_secret_internal, sizeof(shared_secret_internal));
+	return 0;
+}
+
 /* ML-DSA 44 */
 
 int

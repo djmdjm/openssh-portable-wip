@@ -21,6 +21,7 @@ FILES="
 	$BASE/libcrux_mldsa65_portable.h
 	$BASE/libcrux_mldsa87_portable.h
 	$BASE/libcrux_mlkem768_portable.h
+	$BASE/libcrux_mlkem1024_portable.h
 "
 
 START="$PWD"
@@ -196,6 +197,15 @@ typedef Eurydice_arr_7d libcrux_mlkem768_sk;
 typedef Eurydice_arr_2b libcrux_mlkem768_ciphertext;
 typedef tuple_f4 libcrux_mlkem768_enc_result;
 typedef Eurydice_arr_ec libcrux_mlkem768_dec_result;
+/* ML-KEM 1024 */
+typedef Eurydice_arr_c7 libcrux_mlkem1024_keypair_rnd;
+typedef Eurydice_arr_ec libcrux_mlkem1024_enc_rnd;
+typedef libcrux_ml_kem_mlkem1024_MlKem1024KeyPair libcrux_mlkem1024_keypair;
+typedef Eurydice_arr_d1 libcrux_mlkem1024_pk;
+typedef Eurydice_arr_a8 libcrux_mlkem1024_sk;
+typedef Eurydice_arr_d1 libcrux_mlkem1024_ciphertext;
+typedef tuple_25 libcrux_mlkem1024_enc_result;
+typedef Eurydice_arr_ec libcrux_mlkem1024_dec_result;
 /* ML-DSA 44 */
 typedef Eurydice_arr_ec libcrux_mldsa44_keypair_rnd;
 typedef libcrux_ml_dsa_ml_dsa_generic_ml_dsa_44_MLDSA44KeyPair
@@ -251,6 +261,53 @@ cat > libcrux_internal_check.c << _EOF
 #define fatal_f(x) exit(1)
 #include "libcrux_internal.h_new"
 
+#define TEST_MLKEM(L) do { \
+	libcrux_mlkem##L##_keypair keypair##L = {0}; \
+	libcrux_mlkem##L##_pk pk##L = {0}; \
+	libcrux_mlkem##L##_sk sk##L = {0}; \
+	libcrux_mlkem##L##_ciphertext ct##L = {0}; \
+	libcrux_mlkem##L##_enc_result enc_result##L = {0}; \
+	libcrux_mlkem##L##_keypair_rnd kp_seed##L = {0}; \
+	libcrux_mlkem##L##_enc_rnd enc_seed##L = {0}; \
+	libcrux_mlkem##L##_dec_result shared_secret##L = {0}; \
+	uint8_t shared_key##L[crypto_kem_mlkem##L##_BYTES]; \
+	\
+	if (sizeof(keypair##L.pk.data) != crypto_kem_mlkem##L##_PUBLICKEYBYTES) \
+		errx(1, "mlkem%d keypair.pk bad", L); \
+	if (sizeof(keypair##L.sk.data) != crypto_kem_mlkem##L##_SECRETKEYBYTES) \
+		errx(1, "mlkem%d keypair.sk bad", L); \
+	if (sizeof(pk##L.data) != crypto_kem_mlkem##L##_PUBLICKEYBYTES) \
+		errx(1, "mlkem%d pk bad", L); \
+	if (sizeof(sk##L.data) != crypto_kem_mlkem##L##_SECRETKEYBYTES) \
+		errx(1, "mlkem%d sk bad", L); \
+	if (sizeof(ct##L.data) != crypto_kem_mlkem##L##_CIPHERTEXTBYTES) \
+		errx(1, "mlkem%d ct bad", L); \
+	if (sizeof(enc_result##L.fst.data) != crypto_kem_mlkem##L##_CIPHERTEXTBYTES) \
+		errx(1, "mlkem%d enc_result ct bad", L); \
+	if (sizeof(enc_result##L.snd.data) != crypto_kem_mlkem##L##_BYTES) \
+		errx(1, "mlkem%d enc_result shared key bad", L); \
+	if (sizeof(shared_secret##L.data) != crypto_kem_mlkem##L##_BYTES) \
+		errx(1, "mlkem%d dec_result shared key bad", L); \
+	if (sizeof(kp_seed##L.data) != crypto_kem_mlkem##L##_KEYPAIRSEEDBYTES) \
+		errx(1, "mlkem%d keypair rnd bad", L); \
+	if (sizeof(enc_seed##L.data) != crypto_kem_mlkem##L##_ENCSEEDBYTES) \
+		errx(1, "mlkem%d enc rnd bad", L); \
+	\
+	keypair##L = libcrux_ml_kem_mlkem##L##_portable_generate_key_pair( \
+	    kp_seed##L); \
+	if (!libcrux_ml_kem_mlkem##L##_portable_validate_public_key( \
+	    &keypair##L.pk)) \
+		errx(1, "mlkem%d valid smoke failed", L); \
+	enc_result##L = libcrux_ml_kem_mlkem##L##_portable_encapsulate( \
+	    &keypair##L.pk, enc_seed##L); \
+	shared_secret##L = libcrux_ml_kem_mlkem##L##_portable_decapsulate( \
+	    &keypair##L.sk, &enc_result##L.fst); \
+	memcpy(shared_key##L, shared_secret##L.data, sizeof(shared_key##L)); \
+	if (memcmp(shared_key##L, enc_result##L.snd.data, \
+	    sizeof(shared_key##L)) != 0) \
+		errx(1, "mlkem%d smoke failed", L); \
+} while (0)
+
 #define TEST_MLDSA(L) do { \
 	libcrux_mldsa##L##_keypair_rnd kpseed##L = {0}; \
 	libcrux_mldsa##L##_keypair kp##L = {0}; \
@@ -305,46 +362,8 @@ cat > libcrux_internal_check.c << _EOF
 } while (0)
 
 int main(void) {
-	libcrux_mlkem768_keypair keypair = {0};
-	libcrux_mlkem768_pk pk = {0};
-	libcrux_mlkem768_sk sk = {0};
-	libcrux_mlkem768_ciphertext ct = {0};
-	libcrux_mlkem768_enc_result enc_result = {0};
-	libcrux_mlkem768_keypair_rnd kp_seed = {0};
-	libcrux_mlkem768_enc_rnd enc_seed = {0};
-	libcrux_mlkem768_dec_result shared_secret = {0};
-	uint8_t shared_key[crypto_kem_mlkem768_BYTES];
-
-	if (sizeof(keypair.pk.data) != crypto_kem_mlkem768_PUBLICKEYBYTES)
-		errx(1, "keypair.pk bad");
-	if (sizeof(keypair.sk.data) != crypto_kem_mlkem768_SECRETKEYBYTES)
-		errx(1, "keypair.sk bad");
-	if (sizeof(pk.data) != crypto_kem_mlkem768_PUBLICKEYBYTES)
-		errx(1, "pk bad");
-	if (sizeof(sk.data) != crypto_kem_mlkem768_SECRETKEYBYTES)
-		errx(1, "sk bad");
-	if (sizeof(ct.data) != crypto_kem_mlkem768_CIPHERTEXTBYTES)
-		errx(1, "ct bad");
-	if (sizeof(enc_result.fst.data) != crypto_kem_mlkem768_CIPHERTEXTBYTES)
-		errx(1, "enc_result ct bad");
-	if (sizeof(enc_result.snd.data) != crypto_kem_mlkem768_BYTES)
-		errx(1, "enc_result shared key bad");
-	if (sizeof(kp_seed.data) != crypto_kem_mlkem768_KEYPAIRSEEDBYTES)
-		errx(1, "keypair rnd bad");
-	if (sizeof(enc_seed.data) != crypto_kem_mlkem768_ENCSEEDBYTES)
-		errx(1, "keypair rnd bad");
-
-	keypair = libcrux_ml_kem_mlkem768_portable_generate_key_pair(kp_seed);
-	if (!libcrux_ml_kem_mlkem768_portable_validate_public_key(&keypair.pk))
-		errx(1, "valid smoke failed");
-	enc_result = libcrux_ml_kem_mlkem768_portable_encapsulate(&keypair.pk,
-	    enc_seed);
-	shared_secret = libcrux_ml_kem_mlkem768_portable_decapsulate(
-	    &keypair.sk, &enc_result.fst);
-	memcpy(shared_key, shared_secret.data, sizeof(shared_key));
-	if (memcmp(shared_key, enc_result.snd.data, sizeof(shared_key)) != 0)
-		errx(1, "smoke failed");
-
+	TEST_MLKEM(768);
+	TEST_MLKEM(1024);
 	TEST_MLDSA(44);
 	TEST_MLDSA(65);
 	TEST_MLDSA(87);

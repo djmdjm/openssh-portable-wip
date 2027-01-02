@@ -996,7 +996,8 @@ struct winsize {
  */
 #if defined(VARIABLE_LENGTH_ARRAYS) && defined(VARIABLE_DECLARATION_AFTER_CODE)
 # define USE_SNTRUP761X25519	1
-/* The ML-KEM768 and ML-DSA implementations also uses C89 features */
+/* The ML-KEM and ML-DSA implementations also use C99 features */
+# define USE_MLKEM		1
 # define USE_MLKEM768X25519	1
 # define USE_MLDSA		1
 #endif
